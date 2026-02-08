@@ -1,0 +1,46 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String       @id @default(uuid())
+  email          String       @unique
+  passwordHash   String
+  fullName       String?
+  avatarUrl      String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  subscriptionTier String     @default("free") // "free" or "premium"
+  habits         Habit[]
+  completions    Completion[]
+}
+
+model Habit {
+  id          String       @id @default(uuid())
+  userId      String
+  user        User         @relation(fields: [userId], references: [id])
+  name        String
+  icon        String?
+  color       String?
+  createdAt   DateTime     @default(now())
+  isActive    Boolean      @default(true)
+  completions Completion[]
+}
+
+model Completion {
+  id          String   @id @default(uuid())
+  habitId     String
+  habit       Habit    @relation(fields: [habitId], references: [id])
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  completedAt DateTime @default(now())
+  date        DateTime // Store as YYYY-MM-DD 00:00:00
+
+  @@index([userId, date])
+  @@index([habitId])
+}
