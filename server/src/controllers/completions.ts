@@ -81,7 +81,7 @@ export const getCompletions = async (req: AuthRequest, res: Response) => {
             }
         });
 
-        res.json(completions.map(c => c.habitId));
+        res.json(completions.map((c: any) => c.habitId));
     } catch (error) {
         res.status(500).json({ error: 'Server error' });
     }
