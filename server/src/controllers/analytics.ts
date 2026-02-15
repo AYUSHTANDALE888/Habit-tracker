@@ -99,7 +99,7 @@ export const getHeatmap = async (req: AuthRequest, res: Response) => {
 
         // Format for heatmap: { "2023-01-01": 1, ... }
         const data: Record<string, number> = {};
-        completions.forEach(c => {
+        completions.forEach((c: any) => {
             const dateStr = format(c.date, 'yyyy-MM-dd');
             data[dateStr] = (data[dateStr] || 0) + 1;
         });
@@ -124,13 +124,13 @@ export const getOverview = async (req: AuthRequest, res: Response) => {
         });
 
         // 1. Total Active Habits
-        const activeHabitsCount = habits.filter(h => h.isActive).length;
+        const activeHabitsCount = habits.filter((h: any) => h.isActive).length;
 
         // 2. Total Completions (This Month)
         const startOfCurrentMonth = startOfMonth(new Date());
         const endOfCurrentMonth = endOfMonth(new Date());
 
-        const totalCompletions = completions.filter(c =>
+        const totalCompletions = completions.filter((c: any) =>
             c.date >= startOfCurrentMonth && c.date <= endOfCurrentMonth
         ).length;
 
@@ -158,7 +158,7 @@ export const getOverview = async (req: AuthRequest, res: Response) => {
             activityMap.set(format(d, 'yyyy-MM-dd'), 0);
         }
 
-        completions.forEach(c => {
+        completions.forEach((c: any) => {
             if (c.date >= last30DaysStart && c.date <= today) {
                 const dateStr = format(c.date, 'yyyy-MM-dd');
                 if (activityMap.has(dateStr)) {
@@ -177,7 +177,7 @@ export const getOverview = async (req: AuthRequest, res: Response) => {
         const yearEnd = endOfYear(today);
         const heatmapData: Record<string, number> = {};
 
-        completions.forEach(c => {
+        completions.forEach((c: any) => {
             if (c.date >= yearStart && c.date <= yearEnd) {
                 const dateStr = format(c.date, 'yyyy-MM-dd');
                 heatmapData[dateStr] = (heatmapData[dateStr] || 0) + 1;
