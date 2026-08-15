@@ -9,6 +9,7 @@ import HabitsPage from './pages/HabitsPage.tsx';
 import StatsPage from './pages/StatsPage.tsx';
 import SettingsPage from './pages/SettingsPage.tsx';
 import HabitAnalytics from './pages/HabitAnalytics.tsx';
+import WorkforcePage from './pages/WorkforcePage.tsx';
 import type { ReactNode } from 'react';
 
 const ProtectedRoute = ({ children }: { children: ReactNode }) => {
@@ -37,6 +38,7 @@ function App() {
               <Route path="habits" element={<HabitsPage />} />
               <Route path="habits/:id" element={<HabitAnalytics />} />
               <Route path="stats" element={<StatsPage />} />
+              <Route path="workforce" element={<WorkforcePage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
           </Routes>
