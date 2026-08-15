@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
-import { startOfYear, endOfYear, subDays, startOfDay, endOfDay, format, startOfMonth, endOfMonth } from 'date-fns';
+import { startOfYear, endOfYear, subDays, startOfDay, endOfDay, format, startOfMonth, endOfMonth, differenceInCalendarMonths, startOfWeek, differenceInCalendarWeeks } from 'date-fns';
 
 const prisma = new PrismaClient();
 
@@ -60,7 +60,7 @@ export const getHabitStats = async (req: AuthRequest, res: Response) => {
 
         // 3. Success rate (this month? all time? Let's do all time for now)
         // For simplicity, let's just return raw counts and calculating complicated rates in frontend or separate call if needed.
-        // Actually, prompt asked for specific metrics.
+        // Grid overview shows stats.
 
         const createdAt = habit.createdAt;
         const daysSinceCreation = Math.max(1, Math.floor((new Date().getTime() - new Date(createdAt).getTime()) / (1000 * 60 * 60 * 24)));
@@ -191,6 +191,138 @@ export const getOverview = async (req: AuthRequest, res: Response) => {
             recentActivity,
             heatmapData
         });
+
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ error: 'Server error' });
+    }
+};
+
+export const getCohortRetention = async (req: AuthRequest, res: Response) => {
+    try {
+        const userId = req.user!.id;
+        const habits = await prisma.habit.findMany({ where: { userId } });
+        const completions = await prisma.completion.findMany({
+            where: { habit: { userId } }
+        });
+
+        const now = new Date();
+
+        // 1. Calculate Monthly Cohorts
+        const monthlyCohortsMap = new Map<string, { size: number; activeByPeriod: number[]; timestamp: number }>();
+        const startOfCurrentMonth = startOfMonth(now);
+
+        habits.forEach(habit => {
+            const startMonth = startOfMonth(new Date(habit.createdAt));
+            const monthStr = format(startMonth, 'MMM yyyy');
+            const maxElapsed = differenceInCalendarMonths(startOfCurrentMonth, startMonth);
+
+            if (!monthlyCohortsMap.has(monthStr)) {
+                monthlyCohortsMap.set(monthStr, {
+                    size: 0,
+                    activeByPeriod: Array.from({ length: 8 }).map(() => 0),
+                    timestamp: startMonth.getTime()
+                });
+            }
+
+            const cohort = monthlyCohortsMap.get(monthStr)!;
+            cohort.size++;
+
+            const habitCompletions = completions.filter(c => c.habitId === habit.id);
+
+            for (let p = 0; p < 8; p++) {
+                if (p > maxElapsed) continue;
+
+                const hasCompletion = habitCompletions.some(c => {
+                    const compMonth = startOfMonth(new Date(c.date));
+                    const diff = differenceInCalendarMonths(compMonth, startMonth);
+                    return diff === p;
+                });
+
+                if (hasCompletion) {
+                    cohort.activeByPeriod[p]++;
+                }
+            }
+        });
+
+        // Convert map to sorted list (oldest cohort first)
+        const monthlyCohorts = Array.from(monthlyCohortsMap.entries())
+            .sort((a, b) => a[1].timestamp - b[1].timestamp)
+            .map(([cohort, data]) => {
+                const startMonth = new Date(data.timestamp);
+                const elapsed = differenceInCalendarMonths(startOfCurrentMonth, startMonth);
+
+                const retention = data.activeByPeriod.map((activeCount, idx) => {
+                    if (idx > elapsed) return null;
+                    if (data.size === 0) return 0;
+                    return Math.round((activeCount / data.size) * 100);
+                }).filter(val => val !== null) as number[];
+
+                return {
+                    cohort: cohort + ' Cohort',
+                    size: data.size,
+                    retention
+                };
+            });
+
+        // 2. Calculate Weekly Cohorts
+        const weeklyCohortsMap = new Map<string, { size: number; activeByPeriod: number[]; timestamp: number }>();
+        const startOfCurrentWeek = startOfWeek(now, { weekStartsOn: 1 });
+
+        habits.forEach(habit => {
+            const startWeek = startOfWeek(new Date(habit.createdAt), { weekStartsOn: 1 });
+            const weekStr = `Week ${format(startWeek, 'w')} Start`;
+            const maxElapsed = differenceInCalendarWeeks(startOfCurrentWeek, startWeek, { weekStartsOn: 1 });
+
+            if (!weeklyCohortsMap.has(weekStr)) {
+                weeklyCohortsMap.set(weekStr, {
+                    size: 0,
+                    activeByPeriod: Array.from({ length: 8 }).map(() => 0),
+                    timestamp: startWeek.getTime()
+                });
+            }
+
+            const cohort = weeklyCohortsMap.get(weekStr)!;
+            cohort.size++;
+
+            const habitCompletions = completions.filter(c => c.habitId === habit.id);
+
+            for (let p = 0; p < 8; p++) {
+                if (p > maxElapsed) continue;
+
+                const hasCompletion = habitCompletions.some(c => {
+                    const compWeek = startOfWeek(new Date(c.date), { weekStartsOn: 1 });
+                    const diff = differenceInCalendarWeeks(compWeek, startWeek, { weekStartsOn: 1 });
+                    return diff === p;
+                });
+
+                if (hasCompletion) {
+                    cohort.activeByPeriod[p]++;
+                }
+            }
+        });
+
+        // Convert map to sorted list (oldest cohort first)
+        const weeklyCohorts = Array.from(weeklyCohortsMap.entries())
+            .sort((a, b) => a[1].timestamp - b[1].timestamp)
+            .map(([cohort, data]) => {
+                const startWeek = new Date(data.timestamp);
+                const elapsed = differenceInCalendarWeeks(startOfCurrentWeek, startWeek, { weekStartsOn: 1 });
+
+                const retention = data.activeByPeriod.map((activeCount, idx) => {
+                    if (idx > elapsed) return null;
+                    if (data.size === 0) return 0;
+                    return Math.round((activeCount / data.size) * 100);
+                }).filter(val => val !== null) as number[];
+
+                return {
+                    cohort,
+                    size: data.size,
+                    retention
+                };
+            });
+
+        res.json({ monthlyCohorts, weeklyCohorts });
 
     } catch (error) {
         console.error(error);

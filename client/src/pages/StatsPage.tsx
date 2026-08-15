@@ -84,9 +84,24 @@ const StatsPage = () => {
         );
     }
 
-    const chartData = timeRange === '7'
-        ? stats.recentActivity.slice(-7)
-        : stats.recentActivity;
+    const hasData = stats.recentActivity.some(item => item.count > 0);
+    const todayObj = new Date();
+
+    // Generate dummy preview data if no entries logged yet
+    const placeholderData = Array.from({ length: timeRange === '7' ? 7 : 30 }).map((_, idx) => {
+        const d = subDays(todayObj, idx);
+        const mockValue = idx % 3 === 0 ? 2 : (idx % 2 === 0 ? 4 : 1);
+        return {
+            date: format(d, 'yyyy-MM-dd'),
+            count: mockValue
+        };
+    }).reverse();
+
+    const chartData = !hasData 
+        ? placeholderData
+        : (timeRange === '7'
+            ? stats.recentActivity.slice(-7)
+            : stats.recentActivity);
 
     return (
         <div className="space-y-8">
@@ -94,9 +109,9 @@ const StatsPage = () => {
 
             {/* Key Metrics Grid */}
             <div className="grid gap-6 md:grid-cols-3">
-                <div className="rounded-xl bg-surface p-6 shadow-sm border border-border border-l-4 border-l-blue-500 hover:shadow-md transition-shadow">
+                <div className="rounded-xl bg-surface p-6 shadow-sm border border-border border-l-4 border-l-primary hover:shadow-md transition-shadow">
                     <div className="flex items-center gap-4">
-                        <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg text-blue-500">
+                        <div className="p-3 bg-blue-50 dark:bg-blue-900/10 rounded-lg text-primary">
                             <Target className="h-6 w-6" />
                         </div>
                         <div>
@@ -106,9 +121,9 @@ const StatsPage = () => {
                     </div>
                 </div>
 
-                <div className="rounded-xl bg-surface p-6 shadow-sm border border-border border-l-4 border-l-orange-500 hover:shadow-md transition-shadow">
+                <div className="rounded-xl bg-surface p-6 shadow-sm border border-border border-l-4 border-l-warning hover:shadow-md transition-shadow">
                     <div className="flex items-center gap-4">
-                        <div className="p-3 bg-orange-50 dark:bg-orange-900/20 rounded-lg text-orange-500">
+                        <div className="p-3 bg-orange-50 dark:bg-orange-900/10 rounded-lg text-warning">
                             <Flame className="h-6 w-6" />
                         </div>
                         <div>
@@ -118,9 +133,9 @@ const StatsPage = () => {
                     </div>
                 </div>
 
-                <div className="rounded-xl bg-surface p-6 shadow-sm border border-border border-l-4 border-l-green-500 hover:shadow-md transition-shadow">
+                <div className="rounded-xl bg-surface p-6 shadow-sm border border-border border-l-4 border-l-success hover:shadow-md transition-shadow">
                     <div className="flex items-center gap-4">
-                        <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg text-green-500">
+                        <div className="p-3 bg-green-50 dark:bg-green-900/10 rounded-lg text-success">
                             <Trophy className="h-6 w-6" />
                         </div>
                         <div>
@@ -165,7 +180,18 @@ const StatsPage = () => {
                         </div>
                     </div>
 
-                    <div className="h-80 w-full">
+                    <div className="relative h-80 w-full">
+                        {!hasData && (
+                            <div className="absolute inset-0 bg-surface/50 dark:bg-[#1A2030]/65 backdrop-blur-[2px] z-10 flex flex-col items-center justify-center text-center p-4 rounded-lg">
+                                <div className="bg-surface border border-border p-4 rounded-xl shadow-lg max-w-xs space-y-1.5">
+                                    <Sparkles className="h-5 w-5 text-amber-500 mx-auto animate-pulse" />
+                                    <h4 className="font-bold text-xs text-text-primary">Activity Trend Preview</h4>
+                                    <p className="text-[10px] text-text-secondary leading-relaxed">
+                                        No completions logged yet. When you complete your first habit session, this chart will reflect your actual activity trends.
+                                    </p>
+                                </div>
+                            </div>
+                        )}
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart data={chartData}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
@@ -194,7 +220,8 @@ const StatsPage = () => {
                                 />
                                 <Bar
                                     dataKey="count"
-                                    fill="#3B82F6"
+                                    fill="var(--color-primary)"
+                                    opacity={!hasData ? 0.35 : 1}
                                     radius={[4, 4, 0, 0]}
                                     maxBarSize={50}
                                 />
