@@ -3,7 +3,6 @@ import {
     Activity,
     AlertCircle,
     CheckCircle2,
-    Calendar,
     Sparkles,
     Trash2,
     Check,
@@ -27,7 +26,7 @@ import {
     Legend
 } from 'recharts';
 import api from '../lib/api';
-import { format, startOfWeek, endOfWeek, addDays, subDays, startOfDay, parseISO, differenceInDays } from 'date-fns';
+import { format, startOfWeek, addDays, subDays, startOfDay } from 'date-fns';
 
 interface DBHabit {
     id: string;
@@ -144,7 +143,7 @@ const WorkforcePage = () => {
 
             // Generate dynamic Alerts/Reminders based on real progress
             const alerts: ReminderAlert[] = [];
-            processedHabits.forEach((h, idx) => {
+            processedHabits.forEach((h) => {
                 const diff = h.target - h.completed;
                 if (diff > 2) {
                     alerts.push({
@@ -544,10 +543,10 @@ const WorkforcePage = () => {
                                                 </div>
                                             </div>
 
-                                            {/* Trash button hidden by default, visible on hover */}
+                                            {/* Trash button always visible at low opacity for responsiveness */}
                                             <button
                                                 onClick={() => deleteHabit(habit.id)}
-                                                className="absolute top-2 right-2 p-1.5 rounded-lg text-text-secondary hover:text-error hover:bg-red-50 dark:hover:bg-red-950/20 opacity-0 group-hover:opacity-100 transition-opacity focus:outline-none"
+                                                className="absolute top-2 right-2 p-1.5 rounded-lg text-text-secondary hover:text-error hover:bg-red-50 dark:hover:bg-red-950/20 opacity-50 hover:opacity-100 transition-opacity focus:outline-none"
                                                 title="Delete Habit"
                                             >
                                                 <Trash2 className="h-3.5 w-3.5" />

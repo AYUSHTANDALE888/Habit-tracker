@@ -81,13 +81,14 @@ export const deleteHabit = async (req: AuthRequest, res: Response) => {
             return;
         }
 
-        // Soft delete
-        await prisma.habit.update({
-            where: { id },
-            data: { isActive: false },
-        });
-        res.json({ message: 'Habit deleted' });
+        // Hard delete all associated completions first to avoid foreign key violations
+        await prisma.completion.deleteMany({ where: { habitId: id } });
+        // Hard delete the habit
+        await prisma.habit.delete({ where: { id } });
+        
+        res.json({ message: 'Habit deleted successfully' });
     } catch (error) {
+        console.error(error);
         res.status(500).json({ error: 'Server error' });
     }
 };

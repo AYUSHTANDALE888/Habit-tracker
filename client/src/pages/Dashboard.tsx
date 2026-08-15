@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
 import type { Habit } from '../types';
-import { format, subDays, startOfDay } from 'date-fns';
+import { format } from 'date-fns';
 import { Plus, Check, Flame, Trophy, Sparkles, Loader2, Calendar } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -281,7 +281,7 @@ const Dashboard = () => {
                                         <button
                                             key={color.value}
                                             type="button"
-                                            onClick={() => setNewColor(color.value)}
+                                            onClick={() => setOnbColor(color.value)}
                                             className={`h-10 w-10 rounded-full border-2 transition-all ${
                                                 onbColor === color.value ? 'scale-110 border-text-primary' : 'border-transparent'
                                             }`}
