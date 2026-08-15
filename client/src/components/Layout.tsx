@@ -1,7 +1,7 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { LayoutDashboard, CheckSquare, BarChart2, Settings, LogOut, User as UserIcon, Moon, Sun, Users } from 'lucide-react';
+import { LayoutDashboard, CheckSquare, BarChart2, Settings, LogOut, User as UserIcon, Moon, Sun, ClipboardList } from 'lucide-react';
 import clsx from 'clsx';
 import { useState } from 'react';
 
@@ -15,7 +15,7 @@ const Layout = () => {
         { name: 'Dashboard', href: '/', icon: LayoutDashboard },
         { name: 'Habits', href: '/habits', icon: CheckSquare },
         { name: 'Stats', href: '/stats', icon: BarChart2 },
-        { name: 'Workforce', href: '/workforce', icon: Users },
+        { name: 'Habit Board', href: '/workforce', icon: ClipboardList },
         { name: 'Settings', href: '/settings', icon: Settings },
     ];
 
