@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { LogOut, User, Moon, Bell, Settings, Download, ChevronRight } from 'lucide-react';
+import { LogOut, User, Moon, Bell, Settings, Download, ChevronRight, Trophy } from 'lucide-react';
 
 const SettingsPage = () => {
     const { user, logout, updateProfile } = useAuth();
@@ -115,9 +115,13 @@ const SettingsPage = () => {
                             <div>
                                 <h3 className="text-xl font-bold text-text-primary">{user?.fullName || 'User'}</h3>
                                 <p className="text-text-secondary">{user?.email}</p>
-                                <div className="mt-2 flex items-center gap-2">
+                                <div className="mt-2 flex flex-wrap items-center gap-2">
                                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300">
                                         {user?.subscriptionTier} Plan
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 text-[10px] text-text-secondary font-semibold bg-background border border-border px-2.5 py-0.5 rounded-full">
+                                        <Trophy className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
+                                        Member since Aug 2026
                                     </span>
                                 </div>
                             </div>

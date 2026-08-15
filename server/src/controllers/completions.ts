@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
-import { startOfDay, endOfDay, subDays } from 'date-fns';
+import { startOfDay, endOfDay, subDays, startOfWeek, endOfWeek } from 'date-fns';
 
 const prisma = new PrismaClient();
 
@@ -82,6 +82,32 @@ export const getCompletions = async (req: AuthRequest, res: Response) => {
         });
 
         res.json(completions.map((c: any) => c.habitId));
+    } catch (error) {
+        res.status(500).json({ error: 'Server error' });
+    }
+};
+
+export const getWeeklyCompletions = async (req: AuthRequest, res: Response) => {
+    try {
+        const today = new Date();
+        const start = startOfWeek(today, { weekStartsOn: 1 }); // Monday
+        const end = endOfWeek(today, { weekStartsOn: 1 }); // Sunday
+
+        const completions = await prisma.completion.findMany({
+            where: {
+                userId: req.user!.id,
+                date: {
+                    gte: start,
+                    lte: end
+                }
+            },
+            select: {
+                habitId: true,
+                date: true
+            }
+        });
+
+        res.json(completions);
     } catch (error) {
         res.status(500).json({ error: 'Server error' });
     }

@@ -15,7 +15,7 @@ const Layout = () => {
         { name: 'Dashboard', href: '/', icon: LayoutDashboard },
         { name: 'Habits', href: '/habits', icon: CheckSquare },
         { name: 'Stats', href: '/stats', icon: BarChart2 },
-        { name: 'Habit Board', href: '/workforce', icon: ClipboardList },
+        { name: 'Habit Board', href: '/board', icon: ClipboardList },
         { name: 'Settings', href: '/settings', icon: Settings },
     ];
 

@@ -38,7 +38,7 @@ function App() {
               <Route path="habits" element={<HabitsPage />} />
               <Route path="habits/:id" element={<HabitAnalytics />} />
               <Route path="stats" element={<StatsPage />} />
-              <Route path="workforce" element={<WorkforcePage />} />
+              <Route path="board" element={<WorkforcePage />} />
               <Route path="settings" element={<SettingsPage />} />
             </Route>
           </Routes>
