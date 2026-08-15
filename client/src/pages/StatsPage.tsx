@@ -3,6 +3,7 @@ import api from '../lib/api';
 import { Flame, Target, Trophy, TrendingUp, AlertCircle, Grid } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { format, parseISO, eachDayOfInterval, startOfYear, endOfYear } from 'date-fns';
+import Analytics11 from '../components/Analytics11';
 
 interface AnalyticsOverview {
     activeHabits: number;
@@ -226,6 +227,9 @@ const StatsPage = () => {
                     </div>
                 </div>
             </div>
+
+            {/* Cohort Retention Analysis (Analytics 11 Block) */}
+            <Analytics11 />
 
             {/* Quote / Motivation */}
             <div className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-700 p-8 text-white shadow-lg">
