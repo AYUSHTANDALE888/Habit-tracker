@@ -1,4 +1,4 @@
-import { useRef, useEffect, FC } from 'react';
+import { useRef, useEffect, type FC } from 'react';
 import './ShapeGrid.css';
 
 interface ShapeGridProps {

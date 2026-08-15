@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import api from '../lib/api';
-import { Flame, Target, Trophy, TrendingUp, AlertCircle, Grid } from 'lucide-react';
+import { Flame, Target, Trophy, TrendingUp, AlertCircle, Grid, Sparkles } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { format, parseISO, eachDayOfInterval, startOfYear, endOfYear } from 'date-fns';
+import { format, parseISO, eachDayOfInterval, startOfYear, endOfYear, subDays } from 'date-fns';
 import Analytics11 from '../components/Analytics11';
 
 interface AnalyticsOverview {
