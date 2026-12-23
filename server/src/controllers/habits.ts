@@ -1,22 +1,16 @@
-import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { Response } from 'express';
 import { z } from 'zod';
-
-const prisma = new PrismaClient();
+import { prisma } from '../lib/prisma';
+import { AuthRequest } from '../middleware/auth';
 
 const habitSchema = z.object({
-    name: z.string().min(1).max(50),
-    icon: z.string().optional(),
-    color: z.string().optional(),
+    name: z.string().trim().min(1, 'Habit name is required').max(80, 'Habit name must be 80 characters or fewer'),
+    icon: z.string().trim().max(32).optional(),
+    color: z.string().trim().max(32).optional(),
+    isActive: z.boolean().optional(),
 });
 
-interface AuthRequest extends Request {
-    user?: {
-        id: string;
-    };
-}
-
-export const getHabits = async (req: AuthRequest, res: Response) => {
+export const getHabits = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const habits = await prisma.habit.findMany({
             where: { userId: req.user!.id, isActive: true },
@@ -24,36 +18,54 @@ export const getHabits = async (req: AuthRequest, res: Response) => {
         });
         res.json(habits);
     } catch (error) {
-        res.status(500).json({ error: 'Server error' });
+        console.error('Get habits error:', error);
+        res.status(500).json({ error: 'Unable to load habits' });
     }
 };
 
-export const createHabit = async (req: AuthRequest, res: Response) => {
+export const getHabitById = async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const id = req.params.id as string;
+        const habit = await prisma.habit.findUnique({ where: { id } });
+
+        if (!habit || habit.userId !== req.user!.id) {
+            res.status(404).json({ error: 'Habit not found' });
+            return;
+        }
+
+        res.json(habit);
+    } catch (error) {
+        console.error('Get habit by id error:', error);
+        res.status(500).json({ error: 'Unable to load habit' });
+    }
+};
+
+export const createHabit = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const { name, icon, color } = habitSchema.parse(req.body);
         const habit = await prisma.habit.create({
             data: {
                 userId: req.user!.id,
                 name,
-                icon,
-                color,
+                icon: icon || null,
+                color: color || null,
             },
         });
         res.status(201).json(habit);
     } catch (error) {
         if (error instanceof z.ZodError) {
-            res.status(400).json({ error: error.issues });
-        } else {
-            console.error(error);
-            res.status(500).json({ error: 'Server error' });
+            res.status(400).json({ error: error.issues[0]?.message || 'Invalid habit payload', issues: error.issues });
+            return;
         }
+        console.error('Create habit error:', error);
+        res.status(500).json({ error: 'Unable to create habit' });
     }
 };
 
-export const updateHabit = async (req: AuthRequest, res: Response) => {
+export const updateHabit = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const id = req.params.id as string;
-        const { name, icon, color } = habitSchema.partial().parse(req.body);
+        const parsed = habitSchema.partial().parse(req.body);
 
         const habit = await prisma.habit.findUnique({ where: { id } });
         if (!habit || habit.userId !== req.user!.id) {
@@ -63,15 +75,25 @@ export const updateHabit = async (req: AuthRequest, res: Response) => {
 
         const updatedHabit = await prisma.habit.update({
             where: { id },
-            data: { name, icon, color },
+            data: {
+                ...(parsed.name !== undefined && { name: parsed.name }),
+                ...(parsed.icon !== undefined && { icon: parsed.icon || null }),
+                ...(parsed.color !== undefined && { color: parsed.color || null }),
+                ...(parsed.isActive !== undefined && { isActive: parsed.isActive }),
+            },
         });
         res.json(updatedHabit);
     } catch (error) {
-        res.status(500).json({ error: 'Server error' });
+        if (error instanceof z.ZodError) {
+            res.status(400).json({ error: error.issues[0]?.message || 'Invalid habit update', issues: error.issues });
+            return;
+        }
+        console.error('Update habit error:', error);
+        res.status(500).json({ error: 'Unable to update habit' });
     }
 };
 
-export const deleteHabit = async (req: AuthRequest, res: Response) => {
+export const deleteHabit = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const id = req.params.id as string;
         const habit = await prisma.habit.findUnique({ where: { id } });
@@ -81,14 +103,14 @@ export const deleteHabit = async (req: AuthRequest, res: Response) => {
             return;
         }
 
-        // Hard delete all associated completions first to avoid foreign key violations
-        await prisma.completion.deleteMany({ where: { habitId: id } });
-        // Hard delete the habit
-        await prisma.habit.delete({ where: { id } });
-        
+        await prisma.$transaction([
+            prisma.completion.deleteMany({ where: { habitId: id, userId: req.user!.id } }),
+            prisma.habit.delete({ where: { id } }),
+        ]);
+
         res.json({ message: 'Habit deleted successfully' });
     } catch (error) {
-        console.error(error);
-        res.status(500).json({ error: 'Server error' });
+        console.error('Delete habit error:', error);
+        res.status(500).json({ error: 'Unable to delete habit' });
     }
 };

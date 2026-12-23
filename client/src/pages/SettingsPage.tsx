@@ -1,217 +1,247 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { Download, LogOut, CheckCircle2, AlertCircle } from 'lucide-react';
+import { format } from 'date-fns';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { LogOut, User, Moon, Bell, Settings, Download, ChevronRight, Trophy } from 'lucide-react';
+import api, { extractApiError } from '../lib/api';
+import { getUserInitials, toLocalDateString } from '../lib/dates';
+import type { UserDataExport } from '../types';
+import { Button } from '../components/ui/Button';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Panel } from '../components/ui/Panel';
+import { TextField } from '../components/ui/TextField';
 
 const SettingsPage = () => {
     const { user, logout, updateProfile } = useAuth();
     const { isDarkMode, toggleTheme } = useTheme();
+
     const [isEditing, setIsEditing] = useState(false);
     const [fullName, setFullName] = useState(user?.fullName || '');
     const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || '');
-    const [loading, setLoading] = useState(false);
-    const [msg, setMsg] = useState({ type: '', text: '' });
+    const [savingProfile, setSavingProfile] = useState(false);
+    const [exporting, setExporting] = useState(false);
+    const [status, setStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-    const handleUpdateProfile = async (e: React.FormEvent) => {
+    useEffect(() => {
+        setFullName(user?.fullName || '');
+        setAvatarUrl(user?.avatarUrl || '');
+    }, [user?.fullName, user?.avatarUrl]);
+
+    const handleSaveProfile = async (e: React.FormEvent) => {
         e.preventDefault();
-        setLoading(true);
-        setMsg({ type: '', text: '' });
+        setStatus(null);
+
+        const trimmedName = fullName.trim();
+        if (!trimmedName) {
+            setStatus({ type: 'error', text: 'Full name cannot be empty.' });
+            return;
+        }
+
         try {
-            await updateProfile({ fullName, avatarUrl });
-            setMsg({ type: 'success', text: 'Profile updated successfully' });
+            setSavingProfile(true);
+            await updateProfile({
+                fullName: trimmedName,
+                avatarUrl: avatarUrl.trim(),
+            });
             setIsEditing(false);
-        } catch (error) {
-            setMsg({ type: 'error', text: 'Failed to update profile' });
+            setStatus({ type: 'success', text: 'Profile updated.' });
+        } catch (err) {
+            setStatus({ type: 'error', text: extractApiError(err, 'Unable to update profile.') });
         } finally {
-            setLoading(false);
+            setSavingProfile(false);
         }
     };
 
-    const handleExportData = () => {
-        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(user, null, 2));
-        const downloadAnchorNode = document.createElement('a');
-        downloadAnchorNode.setAttribute("href", dataStr);
-        downloadAnchorNode.setAttribute("download", "habit_tracker_data.json");
-        document.body.appendChild(downloadAnchorNode);
-        downloadAnchorNode.click();
-        downloadAnchorNode.remove();
+    const handleExportData = async () => {
+        setStatus(null);
+        try {
+            setExporting(true);
+            const res = await api.get<UserDataExport>('/auth/export');
+            const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `habitflow-export-${toLocalDateString(new Date())}.json`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(url);
+            setStatus({
+                type: 'success',
+                text: `Exported ${res.data.habits.length} habits and ${res.data.completions.length} completions.`,
+            });
+        } catch (err) {
+            setStatus({ type: 'error', text: extractApiError(err, 'Failed to export habit data.') });
+        } finally {
+            setExporting(false);
+        }
     };
 
+    const initials = getUserInitials(user?.fullName, user?.email);
+    const displayName = user?.fullName?.trim() || user?.email || 'Account';
+    const memberSince = user?.createdAt ? format(new Date(user.createdAt), 'MMM yyyy') : null;
+
     return (
-        <div className="space-y-6 max-w-4xl mx-auto">
-            <h1 className="text-2xl font-bold text-text-primary">Settings</h1>
+        <div className="mx-auto max-w-[760px] flex flex-col gap-8">
+            <PageHeader eyebrow="ACCOUNT & PREFERENCES" title="Settings" />
 
-            {/* Profile Section */}
-            <div className="rounded-xl bg-surface shadow-sm border border-border overflow-hidden">
-                <div className="p-6 border-b border-border">
-                    <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-lg font-semibold text-text-primary flex items-center gap-2">
-                            <User className="h-5 w-5" />
-                            Profile Settings
-                        </h2>
-                        {!isEditing && (
-                            <button
-                                onClick={() => setIsEditing(true)}
-                                className="text-sm text-primary hover:text-blue-600 font-medium"
-                            >
-                                Edit Profile
-                            </button>
-                        )}
-                    </div>
-
-                    {msg.text && (
-                        <div className={`p-4 rounded-lg mb-4 ${msg.type === 'success' ? 'bg-green-50 text-green-800 dark:bg-green-900/30 dark:text-green-200' : 'bg-red-50 text-red-800 dark:bg-red-900/30 dark:text-red-200'}`}>
-                            {msg.text}
-                        </div>
-                    )}
-
-                    {isEditing ? (
-                        <form onSubmit={handleUpdateProfile} className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-medium text-text-secondary mb-1">Full Name</label>
-                                <input
-                                    type="text"
-                                    value={fullName}
-                                    onChange={(e) => setFullName(e.target.value)}
-                                    className="block w-full rounded-lg border border-border bg-input text-text-primary px-3 py-2 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-sm font-medium text-text-secondary mb-1">Avatar URL</label>
-                                <input
-                                    type="url"
-                                    value={avatarUrl}
-                                    onChange={(e) => setAvatarUrl(e.target.value)}
-                                    placeholder="https://example.com/avatar.jpg"
-                                    className="block w-full rounded-lg border border-border bg-input text-text-primary px-3 py-2 focus:ring-2 focus:ring-primary focus:border-transparent outline-none transition-shadow"
-                                />
-                            </div>
-                            <div className="flex gap-3 justify-end">
-                                <button
-                                    type="button"
-                                    onClick={() => setIsEditing(false)}
-                                    className="px-4 py-2 rounded-lg text-sm font-medium text-text-secondary hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={loading}
-                                    className="px-4 py-2 rounded-lg text-sm font-medium bg-primary text-white hover:bg-blue-600 transition-colors disabled:opacity-50"
-                                >
-                                    {loading ? 'Saving...' : 'Save Changes'}
-                                </button>
-                            </div>
-                        </form>
+            {status && (
+                <div
+                    role="status"
+                    className={
+                        status.type === 'success'
+                            ? 'rounded border-[1.5px] border-ok bg-ok-bg px-4 py-3 flex items-center gap-2.5 text-ok'
+                            : 'rounded border-[1.5px] border-danger bg-danger-bg px-4 py-3 flex items-center gap-2.5 text-danger-text'
+                    }
+                >
+                    {status.type === 'success' ? (
+                        <CheckCircle2 className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
                     ) : (
-                        <div className="flex items-center gap-6">
-                            {user?.avatarUrl ? (
-                                <img src={user.avatarUrl} alt="Avatar" className="h-20 w-20 rounded-full object-cover border-2 border-primary" />
-                            ) : (
-                                <div className="h-20 w-20 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
-                                    <User className="h-10 w-10 text-gray-400" />
-                                </div>
-                            )}
-                            <div>
-                                <h3 className="text-xl font-bold text-text-primary">{user?.fullName || 'User'}</h3>
-                                <p className="text-text-secondary">{user?.email}</p>
-                                <div className="mt-2 flex flex-wrap items-center gap-2">
-                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300">
-                                        {user?.subscriptionTier} Plan
-                                    </span>
-                                    <span className="inline-flex items-center gap-1 text-[10px] text-text-secondary font-semibold bg-background border border-border px-2.5 py-0.5 rounded-full">
-                                        <Trophy className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
-                                        Member since Aug 2026
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
+                        <AlertCircle className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
                     )}
+                    <span className="text-sm font-medium">{status.text}</span>
                 </div>
-            </div>
+            )}
 
-            {/* Preferences Section */}
-            <div className="rounded-xl bg-surface shadow-sm border border-border overflow-hidden">
-                <div className="p-6 border-b border-border">
-                    <h2 className="text-lg font-semibold text-text-primary mb-4 flex items-center gap-2">
-                        <Settings className="h-5 w-5" />
-                        Preferences
-                    </h2>
-                    <div className="space-y-4">
-                        <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
-                            <div className="flex items-center gap-3">
-                                <div className="p-2 rounded-lg bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400">
-                                    <Moon className="h-5 w-5" />
-                                </div>
-                                <div>
-                                    <p className="font-medium text-text-primary">Dark Mode</p>
-                                    <p className="text-xs text-text-secondary">Toggle application theme</p>
-                                </div>
+            {/* Profile Panel */}
+            <Panel surface="card" padding="lg" className="flex flex-col gap-5">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                        {user?.avatarUrl ? (
+                            <img
+                                src={user.avatarUrl}
+                                alt={displayName}
+                                className="h-12 w-12 shrink-0 rounded border-[1.5px] border-warm-border object-cover"
+                            />
+                        ) : (
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded border-[1.5px] border-warm-border bg-sidebar font-mono text-sm text-main">
+                                {initials}
                             </div>
-                            <button
-                                onClick={toggleTheme}
-                                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${isDarkMode ? 'bg-primary' : 'bg-gray-200'}`}
-                            >
-                                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${isDarkMode ? 'translate-x-6' : 'translate-x-1'}`} />
-                            </button>
-                        </div>
-
-                        <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
-                            <div className="flex items-center gap-3">
-                                <div className="p-2 rounded-lg bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">
-                                    <Bell className="h-5 w-5" />
-                                </div>
-                                <div>
-                                    <p className="font-medium text-text-primary">Notifications</p>
-                                    <p className="text-xs text-text-secondary">Receive daily reminders</p>
-                                </div>
+                        )}
+                        <div className="flex flex-col min-w-0">
+                            <h2 className="font-display text-xl font-semibold text-main truncate">
+                                {displayName}
+                            </h2>
+                            <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-muted">
+                                <span className="truncate">{user?.email}</span>
+                                {memberSince && (
+                                    <>
+                                        <span aria-hidden="true">·</span>
+                                        <span>Member since {memberSince}</span>
+                                    </>
+                                )}
                             </div>
-                            <button className="relative inline-flex h-6 w-11 items-center rounded-full bg-primary opacity-50 cursor-not-allowed">
-                                <span className="translate-x-6 inline-block h-4 w-4 transform rounded-full bg-white transition" />
-                            </button>
                         </div>
                     </div>
+
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => {
+                            setStatus(null);
+                            setIsEditing((prev) => !prev);
+                        }}
+                    >
+                        {isEditing ? 'Close' : 'Edit profile'}
+                    </Button>
                 </div>
-            </div>
 
-            {/* Data & Security Section */}
-            <div className="rounded-xl bg-surface shadow-sm border border-border overflow-hidden">
-                <div className="p-6">
-                    <h2 className="text-lg font-semibold text-text-primary mb-4 flex items-center gap-2">
-                        <Download className="h-5 w-5" />
-                        Data & Security
-                    </h2>
-                    <div className="space-y-3">
-                        <button
-                            onClick={handleExportData}
-                            className="flex w-full items-center justify-between p-3 rounded-lg border border-border hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors group"
-                        >
-                            <div className="flex items-center gap-3">
-                                <Download className="h-5 w-5 text-text-secondary group-hover:text-primary transition-colors" />
-                                <div className="text-left">
-                                    <p className="font-medium text-text-primary">Export Data</p>
-                                    <p className="text-xs text-text-secondary">Download a copy of your data</p>
-                                </div>
-                            </div>
-                            <ChevronRight className="h-4 w-4 text-text-secondary" />
-                        </button>
+                {isEditing && (
+                    <form onSubmit={handleSaveProfile} className="pt-4 border-t border-warm-border flex flex-col gap-4">
+                        <TextField
+                            label="Full name"
+                            type="text"
+                            required
+                            maxLength={80}
+                            value={fullName}
+                            onChange={(e) => setFullName(e.target.value)}
+                            placeholder="Your display name"
+                        />
 
-                        <div className="pt-4 mt-4 border-t border-border">
-                            <button
-                                onClick={logout}
-                                className="flex w-full items-center justify-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-600 hover:bg-red-100 dark:bg-red-900/20 dark:border-red-900/30 dark:text-red-400 dark:hover:bg-red-900/40 transition-colors font-medium"
+                        <TextField
+                            label="Avatar URL (optional)"
+                            type="url"
+                            value={avatarUrl}
+                            onChange={(e) => setAvatarUrl(e.target.value)}
+                            placeholder="https://example.com/avatar.jpg"
+                        />
+
+                        <div className="flex items-center justify-end gap-2.5">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                disabled={savingProfile}
+                                onClick={() => {
+                                    setIsEditing(false);
+                                    setFullName(user?.fullName || '');
+                                    setAvatarUrl(user?.avatarUrl || '');
+                                }}
                             >
-                                <LogOut className="h-4 w-4" />
-                                Sign Out
-                            </button>
+                                Cancel
+                            </Button>
+                            <Button type="submit" size="sm" loading={savingProfile}>
+                                {savingProfile ? 'Saving…' : 'Save changes'}
+                            </Button>
                         </div>
-                    </div>
-                </div>
-            </div>
+                    </form>
+                )}
+            </Panel>
 
-            <div className="text-center text-xs text-text-secondary pt-4">
-                Habit Tracker v1.0.0 • Built with ❤️
-            </div>
+            {/* Preferences & Data Panel */}
+            <Panel surface="card" padding="none" className="divide-y divide-warm-border">
+                <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex flex-col gap-0.5">
+                        <h2 className="text-base font-semibold text-main">Appearance</h2>
+                        <p className="text-sm text-muted">
+                            Switch between Warm Stone and Dark Stone surfaces. Stored on this browser.
+                        </p>
+                    </div>
+                    <Button variant="secondary" size="sm" onClick={toggleTheme} className="self-start sm:self-auto">
+                        {isDarkMode ? 'Dark Stone' : 'Warm Stone'}
+                    </Button>
+                </div>
+
+                <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex flex-col gap-0.5">
+                        <h2 className="text-base font-semibold text-main">Export ledger data</h2>
+                        <p className="text-sm text-muted">
+                            Download a JSON copy of your profile, habits, and completion history.
+                        </p>
+                    </div>
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        loading={exporting}
+                        onClick={() => void handleExportData()}
+                        className="self-start sm:self-auto"
+                    >
+                        <Download className="h-4 w-4" aria-hidden="true" />
+                        <span>{exporting ? 'Exporting…' : 'Export JSON'}</span>
+                    </Button>
+                </div>
+            </Panel>
+
+            {/* Session Panel */}
+            <Panel
+                surface="sidebar"
+                padding="lg"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
+                <div className="flex flex-col gap-0.5">
+                    <h2 className="text-base font-semibold text-main">Session</h2>
+                    <p className="text-sm text-muted">Sign out of your HabitFlow account on this browser.</p>
+                </div>
+                <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={() => void logout()}
+                    className="self-start sm:self-auto"
+                >
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                    <span>Sign out</span>
+                </Button>
+            </Panel>
         </div>
     );
 };

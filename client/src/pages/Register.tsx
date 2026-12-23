@@ -1,145 +1,164 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Mail, Lock, Eye, EyeOff, AlertCircle, User as UserIcon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { CheckSquare, AlertCircle } from 'lucide-react';
-import ShapeGrid from '../components/ShapeGrid';
+import { extractApiError } from '../lib/api';
+import { BrandMark } from '../components/ui/BrandMark';
+import { Button } from '../components/ui/Button';
+import { Panel } from '../components/ui/Panel';
+import { TextField } from '../components/ui/TextField';
 
 const Register = () => {
+    const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const [fullName, setFullName] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
+    const [submitting, setSubmitting] = useState(false);
+
     const { register } = useAuth();
     const navigate = useNavigate();
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
+
+        const trimmedName = fullName.trim();
+        const trimmedEmail = email.trim();
+
+        if (!trimmedName) {
+            setError('Enter your full name.');
+            return;
+        }
+        if (!trimmedEmail) {
+            setError('Enter a valid email address.');
+            return;
+        }
+        if (password.length < 6) {
+            setError('Password must be at least 6 characters.');
+            return;
+        }
+
         try {
-            await register({ email, password, fullName });
-            navigate('/');
-        } catch (err: any) {
-            if (err.response && err.response.data && err.response.data.error) {
-                const msg = Array.isArray(err.response.data.error)
-                    ? err.response.data.error[0].message
-                    : err.response.data.error;
-                setError(msg);
-            } else {
-                setError('Failed to register');
-            }
+            setSubmitting(true);
+            await register({
+                fullName: trimmedName,
+                email: trimmedEmail,
+                password,
+            });
+            navigate('/', { replace: true });
+        } catch (err) {
+            setError(extractApiError(err, 'Unable to create account. Please try again.'));
+        } finally {
+            setSubmitting(false);
         }
     };
 
     return (
-        <div className="relative flex min-h-screen flex-col justify-center bg-background py-12 sm:px-6 lg:px-8 transition-colors overflow-hidden">
-            <div className="absolute inset-0 z-0">
-                <ShapeGrid
-                    speed={0.6}
-                    squareSize={35}
-                    direction="diagonal"
-                    borderColor="rgba(150, 150, 150, 0.15)"
-                    hoverFillColor="rgba(43, 154, 255, 0.2)"
-                    shape="hexagon"
-                    hoverTrailAmount={6}
-                />
-            </div>
+        <div className="min-h-screen flex flex-col justify-between bg-page text-main px-6 py-8">
+            <header className="mx-auto w-full max-w-[420px] flex items-center justify-between">
+                <BrandMark />
+                <span className="font-mono text-xs text-muted">v2.0</span>
+            </header>
 
-            <div className="relative z-10 sm:mx-auto sm:w-full sm:max-w-md">
-                <div className="flex justify-center">
-                    <CheckSquare className="h-12 w-12 text-primary" />
-                </div>
-                <h2 className="mt-6 text-center text-3xl font-bold tracking-tight text-text-primary">
-                    Create your account
-                </h2>
-                <p className="mt-2 text-center text-sm text-text-secondary">
-                    Or{' '}
-                    <Link to="/login" className="font-medium text-primary hover:text-blue-500">
-                        sign in to existing account
-                    </Link>
-                </p>
-            </div>
+            <main className="mx-auto w-full max-w-[420px] my-auto py-8">
+                <Panel surface="card" padding="lg" className="p-6 sm:p-8 flex flex-col gap-6">
+                    <div className="flex flex-col gap-1.5">
+                        <h1 className="font-display text-[28px] leading-[34px] font-semibold tracking-tight text-main">
+                            Create account
+                        </h1>
+                        <p className="text-sm text-muted">Start tracking your daily habits with zero clutter.</p>
+                    </div>
 
-            <div className="relative z-10 mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-                <div className="bg-surface/85 backdrop-blur-md py-8 px-4 shadow-xl sm:rounded-xl sm:px-10 border border-border/80">
-                    <form className="space-y-6" onSubmit={handleSubmit}>
-                        {error && (
-                            <div className="rounded-md bg-red-50 dark:bg-red-900/30 p-4">
-                                <div className="flex">
-                                    <div className="flex-shrink-0">
-                                        <AlertCircle className="h-5 w-5 text-red-400" aria-hidden="true" />
-                                    </div>
-                                    <div className="ml-3">
-                                        <h3 className="text-sm font-medium text-red-800 dark:text-red-200">{error}</h3>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
+                    {/* Mode Switcher */}
+                    <div
+                        className="grid grid-cols-2 gap-1 rounded border-[1.5px] border-warm-border bg-sidebar p-1"
+                        role="tablist"
+                        aria-label="Authentication mode"
+                    >
+                        <Link
+                            to="/login"
+                            role="tab"
+                            aria-selected="false"
+                            className="rounded-sm py-1.5 text-center text-xs font-semibold text-muted hover:text-main transition-colors"
+                        >
+                            Sign in
+                        </Link>
+                        <span
+                            role="tab"
+                            aria-selected="true"
+                            className="rounded-sm border border-warm-border bg-card py-1.5 text-center text-xs font-semibold text-main"
+                        >
+                            Create account
+                        </span>
+                    </div>
 
-                        <div>
-                            <label htmlFor="fullName" className="block text-sm font-medium text-text-primary">
-                                Full Name
-                            </label>
-                            <div className="mt-1">
-                                <input
-                                    id="fullName"
-                                    name="fullName"
-                                    type="text"
-                                    autoComplete="name"
-                                    required
-                                    value={fullName}
-                                    onChange={(e) => setFullName(e.target.value)}
-                                    className="block w-full appearance-none rounded-md border border-gray-300 dark:border-gray-700 bg-input text-text-primary px-3 py-2 shadow-sm placeholder-gray-400 dark:placeholder-gray-500 focus:border-primary focus:outline-none focus:ring-primary sm:text-sm"
-                                />
-                            </div>
+                    {error && (
+                        <div
+                            role="alert"
+                            className="rounded border-[1.5px] border-danger bg-danger-bg px-3.5 py-2.5 flex items-center gap-2.5 text-danger-text"
+                        >
+                            <AlertCircle className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                            <span className="text-sm">{error}</span>
                         </div>
+                    )}
 
-                        <div>
-                            <label htmlFor="email" className="block text-sm font-medium text-text-primary">
-                                Email address
-                            </label>
-                            <div className="mt-1">
-                                <input
-                                    id="email"
-                                    name="email"
-                                    type="email"
-                                    autoComplete="email"
-                                    required
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    className="block w-full appearance-none rounded-md border border-gray-300 dark:border-gray-700 bg-input text-text-primary px-3 py-2 shadow-sm placeholder-gray-400 dark:placeholder-gray-500 focus:border-primary focus:outline-none focus:ring-primary sm:text-sm"
-                                />
-                            </div>
-                        </div>
+                    <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+                        <TextField
+                            label="Full name"
+                            type="text"
+                            autoComplete="name"
+                            required
+                            placeholder="Alex Rivera"
+                            value={fullName}
+                            onChange={(e) => setFullName(e.target.value)}
+                            leadingIcon={<UserIcon className="h-[18px] w-[18px]" />}
+                        />
 
-                        <div>
-                            <label htmlFor="password" className="block text-sm font-medium text-text-primary">
-                                Password
-                            </label>
-                            <div className="mt-1">
-                                <input
-                                    id="password"
-                                    name="password"
-                                    type="password"
-                                    autoComplete="current-password"
-                                    required
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    className="block w-full appearance-none rounded-md border border-gray-300 dark:border-gray-700 bg-input text-text-primary px-3 py-2 shadow-sm placeholder-gray-400 dark:placeholder-gray-500 focus:border-primary focus:outline-none focus:ring-primary sm:text-sm"
-                                />
-                            </div>
-                        </div>
+                        <TextField
+                            label="Email address"
+                            type="email"
+                            autoComplete="email"
+                            inputMode="email"
+                            required
+                            placeholder="alex@habitflow.app"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            leadingIcon={<Mail className="h-[18px] w-[18px]" />}
+                        />
 
-                        <div>
-                            <button
-                                type="submit"
-                                className="flex w-full justify-center rounded-md border border-transparent bg-primary py-2 px-4 text-sm font-medium text-white shadow-sm hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
-                            >
-                                Register
-                            </button>
-                        </div>
+                        <TextField
+                            label="Password"
+                            type={showPassword ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            required
+                            placeholder="At least 6 characters"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            leadingIcon={<Lock className="h-[18px] w-[18px]" />}
+                            trailingAction={
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPassword((prev) => !prev)}
+                                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                    className="flex h-7 w-7 items-center justify-center rounded-sm text-muted hover:text-main cursor-pointer"
+                                >
+                                    {showPassword ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
+                                </button>
+                            }
+                        />
+
+                        <Button type="submit" loading={submitting} className="mt-2 w-full py-2.5">
+                            {submitting ? 'Creating account…' : 'Create account'}
+                        </Button>
                     </form>
-                </div>
-            </div>
+                </Panel>
+            </main>
+
+            <footer className="mx-auto w-full max-w-[420px] flex items-center justify-between text-muted">
+                <span className="font-mono text-xs">SQLITE · PRISMA</span>
+                <span className="text-xs sm:text-sm">Minimalist Habit Ledger</span>
+            </footer>
         </div>
     );
 };
