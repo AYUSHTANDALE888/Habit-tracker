@@ -1,270 +1,270 @@
-import { useState, useEffect } from 'react';
-import api from '../lib/api';
-import { Flame, Target, Trophy, TrendingUp, AlertCircle, Grid, Sparkles } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { format, parseISO, eachDayOfInterval, startOfYear, endOfYear, subDays } from 'date-fns';
+import { useState, useEffect, useCallback } from 'react';
+import { CheckCheck, Zap, CheckSquare } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
+import { format, eachDayOfInterval, subDays } from 'date-fns';
+import clsx from 'clsx';
+import api, { extractApiError } from '../lib/api';
+import { parseDateOnlyLocal, toLocalDateString } from '../lib/dates';
+import type { AnalyticsOverview } from '../types';
+import { MetricCard } from '../components/ui/MetricCard';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Panel } from '../components/ui/Panel';
+import { ErrorBanner, LoadingState } from '../components/ui/StateViews';
 import Analytics11 from '../components/Analytics11';
 
-interface AnalyticsOverview {
-    activeHabits: number;
-    totalCompletions: number;
-    focusScore: number;
-    recentActivity: { date: string; count: number }[];
-    heatmapData: Record<string, number>;
-}
+type RangeOption = 7 | 14 | 30;
 
 const StatsPage = () => {
     const [stats, setStats] = useState<AnalyticsOverview | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
-    const [timeRange, setTimeRange] = useState<'7' | '30'>('7');
+    const [timeRange, setTimeRange] = useState<RangeOption>(7);
+    const [inspectedDay, setInspectedDay] = useState<{ label: string; count: number } | null>(null);
+
+    const today = new Date();
+    const todayStr = toLocalDateString(today);
+
+    const fetchStats = useCallback(async () => {
+        try {
+            setError('');
+            setLoading(true);
+            const res = await api.get<AnalyticsOverview>(`/analytics/overview?today=${todayStr}`);
+            setStats(res.data);
+        } catch (err) {
+            setError(extractApiError(err, 'Unable to load statistics.'));
+        } finally {
+            setLoading(false);
+        }
+    }, [todayStr]);
 
     useEffect(() => {
-        const fetchStats = async () => {
-            try {
-                const res = await api.get('/analytics/overview');
-                setStats(res.data);
-            } catch (error) {
-                console.error('Failed to fetch stats', error);
-                setError('Failed to load statistics.');
-            } finally {
-                setLoading(false);
-            }
+        void fetchStats();
+    }, [fetchStats]);
+
+    const activitySlice = stats ? stats.recentActivity.slice(-timeRange) : [];
+    const rangeCompletions = activitySlice.reduce((sum, item) => sum + item.count, 0);
+    const activeHabits = stats?.activeHabits ?? 0;
+    const possibleInRange = activeHabits * timeRange;
+    const rangeConsistency =
+        possibleInRange > 0 ? Math.min(100, Math.round((rangeCompletions / possibleInRange) * 100)) : 0;
+
+    const hasActivityInRange = activitySlice.some((item) => item.count > 0);
+
+    const chartData = activitySlice.map((item) => {
+        const localDate = parseDateOnlyLocal(item.date);
+        return {
+            date: item.date,
+            shortLabel: format(localDate, timeRange === 30 ? 'M/d' : 'MMM d'),
+            fullLabel: format(localDate, 'EEE, MMM d, yyyy'),
+            count: item.count,
         };
-        fetchStats();
-    }, []);
+    });
 
-    const renderHeatmap = () => {
-        if (!stats?.heatmapData) return null;
+    // 16-week rolling calendar (112 days ending today)
+    const sixteenWeeksDays = eachDayOfInterval({
+        start: subDays(today, 111),
+        end: today,
+    });
 
-        const today = new Date();
-        const yearStart = startOfYear(today);
-        const yearEnd = endOfYear(today);
-        const days = eachDayOfInterval({ start: yearStart, end: yearEnd });
-
-        const getColor = (count: number) => {
-            if (count === 0) return 'bg-gray-100 dark:bg-gray-800';
-            if (count === 1) return 'bg-blue-200 dark:bg-blue-900/40';
-            if (count === 2) return 'bg-blue-300 dark:bg-blue-800/60';
-            if (count === 3) return 'bg-blue-400 dark:bg-blue-700/80';
-            return 'bg-blue-500 dark:bg-blue-600';
+    const getHeatmapTone = (count: number): { className: string; levelLabel: string } => {
+        if (count === 0) {
+            return {
+                className: 'bg-subtle border-warm-border',
+                levelLabel: 'None',
+            };
+        }
+        if (activeHabits > 0 && count >= activeHabits) {
+            return {
+                className: 'bg-ochre border-ochre text-white',
+                levelLabel: 'Full day',
+            };
+        }
+        if (count >= 3) {
+            return {
+                className: 'bg-ochre/70 border-ochre/70',
+                levelLabel: 'High',
+            };
+        }
+        return {
+            className: 'bg-ochre/35 border-ochre/45',
+            levelLabel: 'Partial',
         };
-
-        return (
-            <div className="flex flex-wrap gap-1">
-                {days.map((day) => {
-                    const dateStr = format(day, 'yyyy-MM-dd');
-                    const count = stats.heatmapData[dateStr] || 0;
-                    return (
-                        <div
-                            key={dateStr}
-                            title={`${format(day, 'MMM d, yyyy')}: ${count} completions`}
-                            className={`h-3 w-3 rounded-sm ${getColor(count)}`}
-                        />
-                    );
-                })}
-            </div>
-        );
     };
 
-    if (loading) {
-        return (
-            <div className="flex justify-center items-center h-64">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-            </div>
-        );
-    }
-
-    if (error || !stats) {
-        return (
-            <div className="p-6 text-center text-red-500">
-                <AlertCircle className="h-10 w-10 mx-auto mb-2 opacity-50" />
-                <p>{error || 'No stats available.'}</p>
-            </div>
-        );
-    }
-
-    const hasData = stats.recentActivity.some(item => item.count > 0);
-    const todayObj = new Date();
-
-    // Generate dummy preview data if no entries logged yet
-    const placeholderData = Array.from({ length: timeRange === '7' ? 7 : 30 }).map((_, idx) => {
-        const d = subDays(todayObj, idx);
-        const mockValue = idx % 3 === 0 ? 2 : (idx % 2 === 0 ? 4 : 1);
-        return {
-            date: format(d, 'yyyy-MM-dd'),
-            count: mockValue
-        };
-    }).reverse();
-
-    const chartData = !hasData 
-        ? placeholderData
-        : (timeRange === '7'
-            ? stats.recentActivity.slice(-7)
-            : stats.recentActivity);
-
     return (
-        <div className="space-y-8">
-            <h1 className="text-2xl font-bold text-text-primary">Analytics Dashboard</h1>
-
-            {/* Key Metrics Grid */}
-            <div className="grid gap-6 md:grid-cols-3">
-                <div className="rounded-xl bg-surface p-6 shadow-sm border border-border border-l-4 border-l-primary hover:shadow-md transition-shadow">
-                    <div className="flex items-center gap-4">
-                        <div className="p-3 bg-blue-50 dark:bg-blue-900/10 rounded-lg text-primary">
-                            <Target className="h-6 w-6" />
-                        </div>
-                        <div>
-                            <p className="text-sm font-medium text-text-secondary">Active Habits</p>
-                            <h3 className="text-2xl font-bold text-text-primary">{stats.activeHabits}</h3>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="rounded-xl bg-surface p-6 shadow-sm border border-border border-l-4 border-l-warning hover:shadow-md transition-shadow">
-                    <div className="flex items-center gap-4">
-                        <div className="p-3 bg-orange-50 dark:bg-orange-900/10 rounded-lg text-warning">
-                            <Flame className="h-6 w-6" />
-                        </div>
-                        <div>
-                            <p className="text-sm font-medium text-text-secondary">Monthly Completions</p>
-                            <h3 className="text-2xl font-bold text-text-primary">{stats.totalCompletions}</h3>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="rounded-xl bg-surface p-6 shadow-sm border border-border border-l-4 border-l-success hover:shadow-md transition-shadow">
-                    <div className="flex items-center gap-4">
-                        <div className="p-3 bg-green-50 dark:bg-green-900/10 rounded-lg text-success">
-                            <Trophy className="h-6 w-6" />
-                        </div>
-                        <div>
-                            <p className="text-sm font-medium text-text-secondary">Focus Score</p>
-                            <h3 className="text-2xl font-bold text-text-primary">{stats.focusScore}%</h3>
-                            <p className="text-xs text-text-secondary">Monthly Consistency</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Main Chart */}
-            <div className="grid gap-8 lg:grid-cols-3">
-                <div className="lg:col-span-2 rounded-xl bg-surface p-6 shadow-sm border border-border">
-                    <div className="flex items-center justify-between mb-6">
-                        <div>
-                            <h2 className="text-lg font-semibold text-text-primary flex items-center gap-2">
-                                <TrendingUp className="h-5 w-5 text-primary" />
-                                Activity Trends
-                            </h2>
-                            <p className="text-sm text-text-secondary">Daily completions</p>
-                        </div>
-                        <div className="flex bg-background rounded-lg border border-border p-1">
+        <div className="flex flex-col gap-8">
+            <PageHeader
+                eyebrow={`ANALYTICS · ${today.getFullYear()}`}
+                title="Statistics"
+                actions={
+                    <div
+                        className="inline-flex rounded border-[1.5px] border-warm-border bg-sidebar p-1"
+                        role="tablist"
+                        aria-label="Statistics time range"
+                    >
+                        {([7, 14, 30] as RangeOption[]).map((range) => (
                             <button
-                                onClick={() => setTimeRange('7')}
-                                className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${timeRange === '7'
-                                    ? 'bg-primary text-white shadow-sm'
-                                    : 'text-text-secondary hover:text-text-primary hover:bg-surface'
-                                    }`}
+                                key={range}
+                                type="button"
+                                role="tab"
+                                aria-selected={timeRange === range}
+                                onClick={() => setTimeRange(range)}
+                                className={clsx(
+                                    'rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
+                                    timeRange === range
+                                        ? 'border border-warm-border bg-card text-main'
+                                        : 'text-muted hover:text-main'
+                                )}
                             >
-                                7 Days
+                                {range} days
                             </button>
-                            <button
-                                onClick={() => setTimeRange('30')}
-                                className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${timeRange === '30'
-                                    ? 'bg-primary text-white shadow-sm'
-                                    : 'text-text-secondary hover:text-text-primary hover:bg-surface'
-                                    }`}
-                            >
-                                30 Days
-                            </button>
-                        </div>
+                        ))}
                     </div>
+                }
+            />
 
-                    <div className="relative h-80 w-full">
-                        {!hasData && (
-                            <div className="absolute inset-0 bg-surface/50 dark:bg-[#1A2030]/65 backdrop-blur-[2px] z-10 flex flex-col items-center justify-center text-center p-4 rounded-lg">
-                                <div className="bg-surface border border-border p-4 rounded-xl shadow-lg max-w-xs space-y-1.5">
-                                    <Sparkles className="h-5 w-5 text-amber-500 mx-auto animate-pulse" />
-                                    <h4 className="font-bold text-xs text-text-primary">Activity Trend Preview</h4>
-                                    <p className="text-[10px] text-text-secondary leading-relaxed">
-                                        No completions logged yet. When you complete your first habit session, this chart will reflect your actual activity trends.
-                                    </p>
-                                </div>
+            {error && <ErrorBanner message={error} onRetry={fetchStats} />}
+
+            {loading ? (
+                <LoadingState label="Loading statistics" />
+            ) : stats ? (
+                <>
+                    {/* 3-Metric Strip */}
+                    <section className="grid grid-cols-1 sm:grid-cols-3 gap-4" aria-label="Overview metrics">
+                        <MetricCard
+                            label={`Completions (${timeRange}d)`}
+                            value={rangeCompletions}
+                            icon={CheckCheck}
+                            hint={`Month total: ${stats.totalCompletions}`}
+                        />
+                        <MetricCard
+                            label={`Consistency (${timeRange}d)`}
+                            value={`${rangeConsistency}%`}
+                            icon={Zap}
+                            accent="ochre"
+                            hint={`Month score: ${stats.focusScore}%`}
+                        />
+                        <MetricCard
+                            label="Active habits"
+                            value={stats.activeHabits}
+                            icon={CheckSquare}
+                        />
+                    </section>
+
+                    {/* Daily Completions Bar Chart */}
+                    <Panel surface="card" padding="lg" className="flex flex-col gap-5">
+                        <div className="flex items-center justify-between gap-2">
+                            <h2 className="font-display text-xl font-semibold text-main">Daily completions</h2>
+                            <span className="font-mono text-xs text-muted uppercase">LAST {timeRange} DAYS</span>
+                        </div>
+
+                        {!hasActivityInRange ? (
+                            <div className="py-12 px-4 text-center rounded border border-dashed border-warm-border bg-sidebar">
+                                <p className="text-sm font-semibold text-main">No completions recorded in the last {timeRange} days</p>
+                                <p className="text-xs text-muted mt-1">
+                                    Log habits on your Dashboard or Habit Board to see daily completion trends here.
+                                </p>
+                            </div>
+                        ) : (
+                            <div className="h-56 w-full">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={chartData} margin={{ top: 10, right: 8, left: -24, bottom: 0 }}>
+                                        <XAxis
+                                            dataKey="shortLabel"
+                                            interval={timeRange === 30 ? 4 : timeRange === 14 ? 1 : 0}
+                                            tickLine={false}
+                                            axisLine={{ stroke: 'var(--border-warm)' }}
+                                            tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'Space Mono' }}
+                                        />
+                                        <YAxis
+                                            allowDecimals={false}
+                                            tickLine={false}
+                                            axisLine={false}
+                                            tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'Space Mono' }}
+                                        />
+                                        <Tooltip
+                                            cursor={{ fill: 'var(--bg-subtle)', opacity: 0.6 }}
+                                            contentStyle={{
+                                                backgroundColor: 'var(--bg-card)',
+                                                border: '1.5px solid var(--border-warm)',
+                                                borderRadius: '6px',
+                                                color: 'var(--text-main)',
+                                                fontSize: '12px',
+                                            }}
+                                            labelFormatter={(_, payload) =>
+                                                payload?.[0]?.payload?.fullLabel || ''
+                                            }
+                                            formatter={(value) => [`${value ?? 0}`, 'Completions']}
+                                        />
+                                        <Bar dataKey="count" radius={[3, 3, 0, 0]} maxBarSize={36}>
+                                            {chartData.map((entry) => {
+                                                const isFullDay = activeHabits > 0 && entry.count >= activeHabits;
+                                                return (
+                                                    <Cell
+                                                        key={entry.date}
+                                                        fill={isFullDay ? 'var(--accent-ochre)' : 'var(--ink-primary)'}
+                                                    />
+                                                );
+                                            })}
+                                        </Bar>
+                                    </BarChart>
+                                </ResponsiveContainer>
                             </div>
                         )}
-                        <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={chartData}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--color-border)" />
-                                <XAxis
-                                    dataKey="date"
-                                    tickFormatter={(str) => format(parseISO(str), 'MMM d')}
-                                    stroke="var(--color-text-secondary)"
-                                    tick={{ fontSize: 12 }}
-                                    tickMargin={10}
-                                />
-                                <YAxis
-                                    stroke="var(--color-text-secondary)"
-                                    tick={{ fontSize: 12 }}
-                                    allowDecimals={false}
-                                />
-                                <Tooltip
-                                    cursor={{ fill: 'var(--color-background)', opacity: 0.5 }}
-                                    contentStyle={{
-                                        backgroundColor: 'var(--color-surface)',
-                                        borderColor: 'var(--color-border)',
-                                        color: 'var(--color-text-primary)',
-                                        borderRadius: '0.5rem'
-                                    }}
-                                    labelStyle={{ color: 'var(--color-text-secondary)' }}
-                                    labelFormatter={(label) => format(parseISO(label), 'EEEE, MMMM do, yyyy')}
-                                />
-                                <Bar
-                                    dataKey="count"
-                                    fill="var(--color-primary)"
-                                    opacity={!hasData ? 0.35 : 1}
-                                    radius={[4, 4, 0, 0]}
-                                    maxBarSize={50}
-                                />
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </div>
-                </div>
+                    </Panel>
 
-                <div className="rounded-xl bg-surface p-6 shadow-sm border border-border">
-                    <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-lg font-semibold text-text-primary flex items-center gap-2">
-                            <Grid className="h-5 w-5 text-primary" />
-                            Consistency
-                        </h2>
-                        <p className="text-xs text-text-secondary">Yearly Review</p>
-                    </div>
-                    <div className="overflow-x-auto pb-2">
-                        {renderHeatmap()}
-                    </div>
-                    <div className="mt-4 flex items-center justify-end gap-2 text-xs text-text-secondary">
-                        <span>Less</span>
-                        <div className="flex gap-1">
-                            <div className="h-3 w-3 rounded-sm bg-gray-100 dark:bg-gray-800"></div>
-                            <div className="h-3 w-3 rounded-sm bg-blue-200 dark:bg-blue-900/40"></div>
-                            <div className="h-3 w-3 rounded-sm bg-blue-300 dark:bg-blue-800/60"></div>
-                            <div className="h-3 w-3 rounded-sm bg-blue-400 dark:bg-blue-700/80"></div>
-                            <div className="h-3 w-3 rounded-sm bg-blue-500 dark:bg-blue-600"></div>
+                    {/* 16-week Consistency Matrix */}
+                    <Panel surface="card" padding="lg" className="flex flex-col gap-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <h2 className="font-display text-xl font-semibold text-main">16-week consistency grid</h2>
+                                <p className="font-mono text-xs text-muted mt-0.5 tabular-nums">
+                                    {inspectedDay
+                                        ? `${inspectedDay.label}: ${inspectedDay.count} ${inspectedDay.count === 1 ? 'completion' : 'completions'}`
+                                        : 'Hover or focus a day cell to inspect its completion count.'}
+                                </p>
+                            </div>
+                            <div className="flex items-center gap-2 font-mono text-xs text-muted shrink-0">
+                                <span>0</span>
+                                <span className="h-3.5 w-3.5 rounded-sm bg-subtle border border-warm-border" title="0 completions" />
+                                <span className="h-3.5 w-3.5 rounded-sm bg-ochre/35 border border-ochre/45" title="1-2 completions" />
+                                <span className="h-3.5 w-3.5 rounded-sm bg-ochre/70 border border-ochre/70" title="3+ completions" />
+                                <span className="h-3.5 w-3.5 rounded-sm bg-ochre border border-ochre" title="All active habits" />
+                                <span>All</span>
+                            </div>
                         </div>
-                        <span>More</span>
-                    </div>
-                </div>
-            </div>
 
-            {/* Cohort Retention Analysis (Analytics 11 Block) */}
-            <Analytics11 />
+                        <div className="grid grid-cols-16 gap-1.5">
+                            {sixteenWeeksDays.map((day) => {
+                                const dateStr = format(day, 'yyyy-MM-dd');
+                                const count = stats.heatmapData[dateStr] || 0;
+                                const label = format(day, 'MMM d, yyyy');
+                                const tone = getHeatmapTone(count);
 
-            {/* Quote / Motivation */}
-            <div className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-700 p-8 text-white shadow-lg">
-                <div className="max-w-3xl mx-auto text-center">
-                    <h2 className="text-2xl font-bold mb-3">"Quality is not an act, it is a habit."</h2>
-                    <p className="text-blue-100 font-medium">— Aristotle</p>
-                </div>
-            </div>
+                                return (
+                                    <button
+                                        key={dateStr}
+                                        type="button"
+                                        onMouseEnter={() => setInspectedDay({ label, count })}
+                                        onFocus={() => setInspectedDay({ label, count })}
+                                        title={`${label}: ${count} completions (${tone.levelLabel})`}
+                                        aria-label={`${label}: ${count} completions (${tone.levelLabel})`}
+                                        className={clsx(
+                                            'h-5 rounded-sm border flex items-center justify-center font-mono text-[10px] leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ochre cursor-default',
+                                            tone.className
+                                        )}
+                                    >
+                                        <span className="sr-only">{count}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </Panel>
+
+                    {/* Cohort Retention Matrix */}
+                    <Analytics11 />
+                </>
+            ) : null}
         </div>
     );
 };

@@ -41,6 +41,7 @@ model Completion {
   completedAt DateTime @default(now())
   date        DateTime // Store as YYYY-MM-DD 00:00:00
 
+  @@unique([habitId, date])
   @@index([userId, date])
   @@index([habitId])
 }

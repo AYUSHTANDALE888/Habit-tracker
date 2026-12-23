@@ -1,14 +1,30 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from '../lib/api';
 import type { User } from '../types';
+
+interface LoginCredentials {
+    email: string;
+    password: string;
+}
+
+interface RegisterPayload {
+    email: string;
+    password: string;
+    fullName?: string;
+}
+
+interface UpdateProfilePayload {
+    fullName?: string;
+    avatarUrl?: string;
+}
 
 interface AuthContextType {
     user: User | null;
     loading: boolean;
-    login: (data: any) => Promise<void>;
-    register: (data: any) => Promise<void>;
+    login: (data: LoginCredentials) => Promise<void>;
+    register: (data: RegisterPayload) => Promise<void>;
     logout: () => Promise<void>;
-    updateProfile: (data: any) => Promise<void>;
+    updateProfile: (data: UpdateProfilePayload) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -18,38 +34,51 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
+        let active = true;
         const checkAuth = async () => {
             try {
-                const res = await api.get('/auth/me');
-                setUser(res.data.user);
-            } catch (err) {
-                setUser(null);
+                const res = await api.get<{ user: User }>('/auth/me');
+                if (active) {
+                    setUser(res.data.user);
+                }
+            } catch {
+                if (active) {
+                    setUser(null);
+                }
             } finally {
-                setLoading(false);
+                if (active) {
+                    setLoading(false);
+                }
             }
         };
         checkAuth();
+        return () => {
+            active = false;
+        };
     }, []);
 
-    const login = async (data: any) => {
-        const res = await api.post('/auth/login', data);
+    const login = useCallback(async (data: LoginCredentials) => {
+        const res = await api.post<{ user: User }>('/auth/login', data);
         setUser(res.data.user);
-    };
+    }, []);
 
-    const register = async (data: any) => {
-        const res = await api.post('/auth/register', data);
+    const register = useCallback(async (data: RegisterPayload) => {
+        const res = await api.post<{ user: User }>('/auth/register', data);
         setUser(res.data.user);
-    };
+    }, []);
 
-    const updateProfile = async (data: any) => {
-        const res = await api.put('/auth/profile', data);
+    const updateProfile = useCallback(async (data: UpdateProfilePayload) => {
+        const res = await api.put<{ user: User }>('/auth/profile', data);
         setUser(res.data.user);
-    };
+    }, []);
 
-    const logout = async () => {
-        await api.post('/auth/logout');
-        setUser(null);
-    };
+    const logout = useCallback(async () => {
+        try {
+            await api.post('/auth/logout');
+        } finally {
+            setUser(null);
+        }
+    }, []);
 
     return (
         <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfile }}>
@@ -58,6 +87,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => {
     const context = useContext(AuthContext);
     if (context === undefined) {

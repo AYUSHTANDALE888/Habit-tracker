@@ -1,493 +1,397 @@
-import { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
-import api from '../lib/api';
-import type { Habit } from '../types';
-import { format } from 'date-fns';
-import { Plus, Check, Flame, Trophy, Sparkles, Loader2, Calendar } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { Check, CheckCircle2, Flame, Activity, Plus, ShieldCheck, ArrowUpRight } from 'lucide-react';
+import clsx from 'clsx';
+import api, { extractApiError } from '../lib/api';
+import { formatHeaderDateLabel, parseDateOnlyLocal, toLocalDateString } from '../lib/dates';
+import type { Habit, LedgerSummary } from '../types';
+import { Button } from '../components/ui/Button';
+import { MetricCard } from '../components/ui/MetricCard';
+import { PageHeader } from '../components/ui/PageHeader';
+import { Panel } from '../components/ui/Panel';
+import { EmptyState, ErrorBanner, LoadingState } from '../components/ui/StateViews';
+import { format } from 'date-fns';
 
-const presetSuggestions = [
-    { name: 'Drink 2L Water', icon: '💧', color: '#3B82F6' },
-    { name: 'Daily Meditation', icon: '🧘', color: '#8B5CF6' },
-    { name: 'Read 20 mins', icon: '📚', color: '#F59E0B' },
-    { name: 'Cardio Workout', icon: '🏃', color: '#10B981' },
-    { name: 'Write Journal', icon: '✍️', color: '#F43F5E' },
-];
-
-const presetColors = [
-    { name: 'Blue', value: '#3B82F6' },
-    { name: 'Emerald', value: '#10B981' },
-    { name: 'Violet', value: '#8B5CF6' },
-    { name: 'Amber', value: '#F59E0B' },
-    { name: 'Rose', value: '#F43F5E' },
+const ACCENT_COLORS = [
+    { name: 'Ochre', value: '#9B4500' },
+    { name: 'Ink', value: '#181612' },
+    { name: 'Moss', value: '#166534' },
+    { name: 'Stone', value: '#7C766E' },
+    { name: 'Umber', value: '#682C00' },
 ];
 
 const Dashboard = () => {
-    const { user } = useAuth();
     const [habits, setHabits] = useState<Habit[]>([]);
-    const [completions, setCompletions] = useState<string[]>([]);
+    const [ledger, setLedger] = useState<LedgerSummary | null>(null);
     const [loading, setLoading] = useState(true);
-    const [stats, setStats] = useState({ completed: 0, total: 0 });
-    const [activeStreakCount, setActiveStreakCount] = useState(0);
+    const [error, setError] = useState('');
+    const [actionError, setActionError] = useState('');
 
-    // Onboarding Wizard State
-    const [onboardingStep, setOnboardingStep] = useState(1); // 1, 2, 3, 4 (Success)
-    const [onbName, setOnbName] = useState('');
-    const [onbTarget, setOnbTarget] = useState(5);
-    const [onbColor, setOnbColor] = useState('#3B82F6');
-    const [onbIcon, setOnbIcon] = useState('📝');
-    const [onboardingSaving, setOnboardingSaving] = useState(false);
-
-    // Celebration Overlay State
-    const [showCelebration, setShowCelebration] = useState(false);
+    // Quick-add form state
+    const [showQuickAdd, setShowQuickAdd] = useState(false);
+    const [newHabitName, setNewHabitName] = useState('');
+    const [newHabitColor, setNewHabitColor] = useState(ACCENT_COLORS[0].value);
+    const [creating, setCreating] = useState(false);
+    const [createError, setCreateError] = useState('');
+    const [togglingIds, setTogglingIds] = useState<Record<string, boolean>>({});
+    const quickAddInputRef = useRef<HTMLInputElement>(null);
 
     const today = new Date();
-    const dateStr = format(today, 'yyyy-MM-dd');
+    const todayStr = toLocalDateString(today);
 
-    const fetchData = async () => {
+    const fetchDashboard = useCallback(async () => {
         try {
-            const [habitsRes, completionsRes] = await Promise.all([
-                api.get('/habits'),
-                api.get(`/completions?date=${dateStr}`)
+            setError('');
+            const [habitsRes, ledgerRes] = await Promise.all([
+                api.get<Habit[]>('/habits'),
+                api.get<LedgerSummary>(`/analytics/ledger?today=${todayStr}`),
             ]);
-
-            const dbHabits: Habit[] = habitsRes.data;
-            const todayCompletions: string[] = completionsRes.data;
-
-            setHabits(dbHabits);
-            setCompletions(todayCompletions);
-            updateStats(dbHabits, todayCompletions);
-
-            // Compute streaks
-            let streaks = 0;
-            dbHabits.forEach(h => {
-                const completedToday = todayCompletions.includes(h.id);
-                if (completedToday) {
-                    streaks++;
-                }
-            });
-            setActiveStreakCount(streaks);
-
-        } catch (error) {
-            console.error('Failed to fetch dashboard data', error);
+            setHabits(habitsRes.data);
+            setLedger(ledgerRes.data);
+        } catch (err) {
+            setError(extractApiError(err, 'Unable to load today’s ledger.'));
         } finally {
             setLoading(false);
         }
-    };
+    }, [todayStr]);
 
     useEffect(() => {
-        fetchData();
-    }, []);
+        void fetchDashboard();
+    }, [fetchDashboard]);
 
-    const updateStats = (currentHabits: Habit[], currentCompletions: string[]) => {
-        const activeHabits = currentHabits.filter(h => h.isActive);
-        setStats({
-            total: activeHabits.length,
-            completed: currentCompletions.length
-        });
-    };
-
-    const toggleHabit = async (habitId: string) => {
-        try {
-            const isCompleted = completions.includes(habitId);
-            let newCompletions: string[];
-
-            if (isCompleted) {
-                newCompletions = completions.filter(id => id !== habitId);
-            } else {
-                newCompletions = [...completions, habitId];
-            }
-
-            setCompletions(newCompletions);
-            updateStats(habits, newCompletions);
-
-            // Micro-Celebration Logic: if completing the last habit, show celebration modal
-            const activeCount = habits.filter(h => h.isActive).length;
-            if (newCompletions.length === activeCount && !isCompleted && activeCount > 0) {
-                setShowCelebration(true);
-            }
-
-            await api.post('/completions/toggle', { habitId, date: dateStr });
-            fetchData();
-        } catch (error) {
-            console.error('Failed to toggle habit', error);
-            fetchData();
+    useEffect(() => {
+        if (showQuickAdd) {
+            quickAddInputRef.current?.focus();
         }
-    };
+    }, [showQuickAdd]);
 
-    const startOnboardingHabit = async (e: React.FormEvent) => {
+    const handleQuickAdd = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!onbName.trim()) return;
+        const trimmed = newHabitName.trim();
+        if (!trimmed) {
+            setCreateError('Enter a habit name.');
+            return;
+        }
 
         try {
-            setOnboardingSaving(true);
-            const res = await api.post('/habits', {
-                name: onbName.trim(),
-                color: onbColor,
-                icon: onbIcon
+            setCreating(true);
+            setCreateError('');
+            await api.post('/habits', {
+                name: trimmed,
+                color: newHabitColor,
             });
-
-            // Save weekly target to localStorage
-            localStorage.setItem(`habitTarget_${res.data.id}`, onbTarget.toString());
-            
-            // Onboarding completed successfully!
-            setOnboardingStep(4);
-            setTimeout(() => {
-                fetchData();
-            }, 2500);
-
-        } catch (error) {
-            console.error('Onboarding failed to save habit', error);
+            setNewHabitName('');
+            setShowQuickAdd(false);
+            await fetchDashboard();
+        } catch (err) {
+            setCreateError(extractApiError(err, 'Failed to create habit.'));
         } finally {
-            setOnboardingSaving(false);
+            setCreating(false);
         }
     };
 
-    const selectSuggestion = (s: typeof presetSuggestions[0]) => {
-        setOnbName(s.name);
-        setOnbIcon(s.icon);
-        setOnbColor(s.color);
-        setOnboardingStep(2);
-    };
+    const handleToggleHabit = async (habitId: string) => {
+        if (!ledger || togglingIds[habitId]) return;
 
-    const getTimeGreeting = () => {
-        const hour = new Date().getHours();
-        if (hour < 12) return 'Good morning';
-        if (hour < 18) return 'Good afternoon';
-        return 'Good evening';
-    };
+        setActionError('');
+        const previousLedger = ledger;
 
-    const percentage = stats.total > 0 ? Math.round((stats.completed / stats.total) * 100) : 0;
+        // Optimistic update for responsive tactile feedback
+        const nextHabits = ledger.habits.map((item) => {
+            if (item.habitId !== habitId) return item;
+            const nextDone = !item.completedToday;
+            const nextStreak = nextDone
+                ? item.currentStreak + 1
+                : Math.max(0, item.currentStreak - 1);
+            const nextLast7 = item.last7Days.map((d, idx) =>
+                idx === item.last7Days.length - 1 ? { ...d, completed: nextDone } : d
+            );
+            return {
+                ...item,
+                completedToday: nextDone,
+                currentStreak: nextStreak,
+                last7Days: nextLast7,
+            };
+        });
 
-    if (loading) {
-        return (
-            <div className="flex h-96 items-center justify-center">
-                <div className="flex flex-col items-center gap-3">
-                    <Loader2 className="h-10 w-10 text-primary animate-spin" />
-                    <p className="text-text-secondary text-sm">Syncing your progress...</p>
-                </div>
-            </div>
+        const nextCompletedToday = nextHabits.filter((h) => h.completedToday).length;
+        const nextBestStreak = nextHabits.reduce((max, h) => Math.max(max, h.currentStreak), 0);
+        const totalLast7 = nextHabits.reduce(
+            (sum, h) => sum + h.last7Days.filter((d) => d.completed).length,
+            0
         );
-    }
+        const totalPossible = nextHabits.length * 7;
 
-    // Render Onboarding Setup Wizard if user has 0 habits
-    if (habits.length === 0) {
-        return (
-            <div className="max-w-2xl mx-auto py-8">
-                <div className="rounded-2xl bg-surface p-8 shadow-xl border border-border space-y-6 relative overflow-hidden">
-                    <div className="text-center space-y-2 border-b border-border pb-6">
-                        <Sparkles className="h-10 w-10 text-amber-500 animate-bounce mx-auto" />
-                        <h2 className="text-2xl font-extrabold text-text-primary">Welcome to HabitFlow, {user?.fullName?.split(' ')[0] || 'User'}!</h2>
-                        <p className="text-sm text-text-secondary">Let's build a healthier, more consistent version of you. Start with your first habit.</p>
-                    </div>
+        setLedger({
+            ...ledger,
+            completedToday: nextCompletedToday,
+            bestActiveStreak: nextBestStreak,
+            sevenDayConsistency: totalPossible > 0 ? Math.round((totalLast7 / totalPossible) * 100) : 0,
+            habits: nextHabits,
+        });
 
-                    {onboardingStep < 4 && (
-                        <div className="flex justify-center gap-4 text-xs font-bold uppercase tracking-wider text-text-secondary">
-                            <span className={onboardingStep >= 1 ? "text-primary border-b-2 border-primary pb-1" : ""}>1. Habit Name</span>
-                            <span className={onboardingStep >= 2 ? "text-primary border-b-2 border-primary pb-1" : ""}>2. Target Goal</span>
-                            <span className={onboardingStep >= 3 ? "text-primary border-b-2 border-primary pb-1" : ""}>3. Style Theme</span>
-                        </div>
-                    )}
+        setTogglingIds((prev) => ({ ...prev, [habitId]: true }));
 
-                    {onboardingStep === 1 && (
-                        <div className="space-y-6 animate-slide-down">
-                            <div className="space-y-2">
-                                <label className="block text-sm font-semibold text-text-primary">What habit do you want to track?</label>
-                                <input
-                                    type="text"
-                                    value={onbName}
-                                    onChange={(e) => setOnbName(e.target.value)}
-                                    placeholder="Enter habit name (e.g. Read Books)"
-                                    className="w-full rounded-xl border border-border bg-background px-4 py-3 text-base focus:border-primary focus:outline-none"
-                                />
+        try {
+            await api.post('/completions/toggle', { habitId, date: todayStr });
+            const ledgerRes = await api.get<LedgerSummary>(`/analytics/ledger?today=${todayStr}`);
+            setLedger(ledgerRes.data);
+        } catch (err) {
+            // Roll back on failure
+            setLedger(previousLedger);
+            setActionError(extractApiError(err, 'Could not update completion. Changes were reverted.'));
+        } finally {
+            setTogglingIds((prev) => ({ ...prev, [habitId]: false }));
+        }
+    };
+
+    const ledgerMap = new Map(ledger?.habits.map((h) => [h.habitId, h]) ?? []);
+    const activeHabitsCount = ledger?.activeHabits ?? habits.length;
+    const completedTodayCount = ledger?.completedToday ?? 0;
+    const bestStreak = ledger?.bestActiveStreak ?? 0;
+    const sevenDayRate = ledger?.sevenDayConsistency ?? 0;
+    const allDone = activeHabitsCount > 0 && completedTodayCount === activeHabitsCount;
+
+    return (
+        <div className="flex flex-col gap-8">
+            <PageHeader
+                eyebrow={formatHeaderDateLabel(today)}
+                title="Today’s ledger"
+                actions={
+                    <Button
+                        onClick={() => {
+                            setCreateError('');
+                            setShowQuickAdd((prev) => !prev);
+                        }}
+                        aria-expanded={showQuickAdd}
+                    >
+                        <Plus className="h-[18px] w-[18px]" aria-hidden="true" />
+                        <span>New habit</span>
+                    </Button>
+                }
+            />
+
+            {/* Inline Quick-Add Form */}
+            {showQuickAdd && (
+                <Panel surface="card" padding="sm" className="border-ink">
+                    <form onSubmit={handleQuickAdd} className="flex flex-col gap-3">
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                            <label htmlFor="quick-add-habit-name" className="sr-only">
+                                Habit name
+                            </label>
+                            <input
+                                ref={quickAddInputRef}
+                                id="quick-add-habit-name"
+                                type="text"
+                                maxLength={80}
+                                value={newHabitName}
+                                onChange={(e) => {
+                                    setNewHabitName(e.target.value);
+                                    if (createError) setCreateError('');
+                                }}
+                                placeholder="e.g., Read 20 pages before bed"
+                                className="flex-1 rounded border-[1.5px] border-warm-border bg-page px-3.5 py-2 text-sm text-main placeholder:text-muted/70 focus:border-ink focus:outline-none focus:ring-2 focus:ring-ochre/25"
+                            />
+                            <div className="flex items-center gap-2 shrink-0">
+                                <Button type="submit" size="sm" loading={creating}>
+                                    {creating ? 'Adding…' : 'Add to ledger'}
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="sm"
+                                    disabled={creating}
+                                    onClick={() => {
+                                        setShowQuickAdd(false);
+                                        setCreateError('');
+                                    }}
+                                >
+                                    Cancel
+                                </Button>
                             </div>
+                        </div>
 
-                            <div className="space-y-3">
-                                <span className="text-xs font-bold text-text-secondary uppercase tracking-wide">Or choose a recommendation:</span>
-                                <div className="flex flex-wrap gap-2.5">
-                                    {presetSuggestions.map((s) => (
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <div className="flex items-center gap-2">
+                                <span className="text-xs text-muted">Marker color:</span>
+                                <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Habit marker color">
+                                    {ACCENT_COLORS.map((swatch) => (
                                         <button
-                                            key={s.name}
-                                            onClick={() => selectSuggestion(s)}
-                                            className="flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-border/80 bg-background/50 hover:bg-surface hover:border-primary/50 transition-all text-sm font-medium"
-                                        >
-                                            <span>{s.icon}</span>
-                                            <span>{s.name}</span>
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-
-                            <div className="flex justify-end pt-4 border-t border-border">
-                                <button
-                                    onClick={() => setOnboardingStep(2)}
-                                    disabled={!onbName.trim()}
-                                    className="px-6 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-blue-600 transition-colors disabled:opacity-50"
-                                >
-                                    Continue
-                                </button>
-                            </div>
-                        </div>
-                    )}
-
-                    {onboardingStep === 2 && (
-                        <div className="space-y-6 animate-slide-down">
-                            <div className="space-y-4 text-center">
-                                <Calendar className="h-10 w-10 text-primary mx-auto opacity-70" />
-                                <div className="space-y-2">
-                                    <label className="block text-lg font-bold text-text-primary">Set your weekly consistency target</label>
-                                    <p className="text-xs text-text-secondary">How many times a week do you want to log completions?</p>
-                                </div>
-                                <div className="flex items-center justify-center gap-4 py-4">
-                                    <button
-                                        onClick={() => setOnbTarget(t => Math.max(1, t - 1))}
-                                        className="h-11 w-11 rounded-full border border-border hover:bg-background text-lg font-bold transition-all focus:outline-none"
-                                    >
-                                        -
-                                    </button>
-                                    <span className="text-3xl font-extrabold text-text-primary">{onbTarget} <span className="text-sm font-medium text-text-secondary">times / week</span></span>
-                                    <button
-                                        onClick={() => setOnbTarget(t => Math.min(7, t + 1))}
-                                        className="h-11 w-11 rounded-full border border-border hover:bg-background text-lg font-bold transition-all focus:outline-none"
-                                    >
-                                        +
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div className="flex justify-between pt-4 border-t border-border">
-                                <button
-                                    onClick={() => setOnboardingStep(1)}
-                                    className="px-5 py-2.5 rounded-xl border border-border hover:bg-background text-xs font-semibold"
-                                >
-                                    Back
-                                </button>
-                                <button
-                                    onClick={() => setOnboardingStep(3)}
-                                    className="px-6 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-blue-600"
-                                >
-                                    Continue
-                                </button>
-                            </div>
-                        </div>
-                    )}
-
-                    {onboardingStep === 3 && (
-                        <form onSubmit={startOnboardingHabit} className="space-y-6 animate-slide-down">
-                            <div className="space-y-4">
-                                <label className="block text-sm font-semibold text-text-primary text-center">Give your habit a color theme</label>
-                                <div className="flex justify-center gap-3 py-2">
-                                    {presetColors.map((color) => (
-                                        <button
-                                            key={color.value}
+                                            key={swatch.value}
                                             type="button"
-                                            onClick={() => setOnbColor(color.value)}
-                                            className={`h-10 w-10 rounded-full border-2 transition-all ${
-                                                onbColor === color.value ? 'scale-110 border-text-primary' : 'border-transparent'
-                                            }`}
-                                            style={{ backgroundColor: color.value }}
+                                            role="radio"
+                                            aria-checked={newHabitColor === swatch.value}
+                                            aria-label={swatch.name}
+                                            onClick={() => setNewHabitColor(swatch.value)}
+                                            className={clsx(
+                                                'h-5 w-5 rounded-full border-2 transition-transform cursor-pointer',
+                                                newHabitColor === swatch.value
+                                                    ? 'border-main scale-110'
+                                                    : 'border-transparent opacity-80 hover:opacity-100'
+                                            )}
+                                            style={{ backgroundColor: swatch.value }}
                                         />
                                     ))}
                                 </div>
-
-                                <div className="p-4 rounded-xl bg-background border border-border text-center space-y-1.5 max-w-sm mx-auto">
-                                    <span className="text-2xl">{onbIcon}</span>
-                                    <h4 className="font-bold text-text-primary text-sm">{onbName}</h4>
-                                    <p className="text-[10px] uppercase font-bold text-text-secondary tracking-wider" style={{ color: onbColor }}>
-                                        {onbTarget}x weekly goal
-                                    </p>
-                                </div>
                             </div>
-
-                            <div className="flex justify-between pt-4 border-t border-border">
-                                <button
-                                    type="button"
-                                    onClick={() => setOnboardingStep(2)}
-                                    className="px-5 py-2.5 rounded-xl border border-border hover:bg-background text-xs font-semibold"
-                                >
-                                    Back
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={onboardingSaving}
-                                    className="flex items-center gap-1.5 px-6 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold hover:bg-blue-600 disabled:opacity-50"
-                                >
-                                    {onboardingSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                                    Start Tracking! 🎉
-                                </button>
-                            </div>
-                        </form>
-                    )}
-
-                    {onboardingStep === 4 && (
-                        <div className="text-center py-10 space-y-4 animate-scale-up">
-                            <Trophy className="h-16 w-16 text-amber-500 fill-amber-500/10 animate-pulse mx-auto" />
-                            <div className="space-y-2">
-                                <h3 className="text-xl font-bold text-text-primary">You are all set, {user?.fullName?.split(' ')[0]}! 🎉</h3>
-                                <p className="text-sm text-text-secondary max-w-sm mx-auto leading-relaxed">
-                                    Your first habit has been logged to the database. We are loading your personal consistency board...
+                            {createError && (
+                                <p className="text-xs font-medium text-danger" role="alert">
+                                    {createError}
                                 </p>
-                            </div>
-                            <div className="flex justify-center pt-4">
-                                <Loader2 className="h-6 w-6 text-primary animate-spin" />
-                            </div>
-                        </div>
-                    )}
-                </div>
-            </div>
-        );
-    }
-
-    return (
-        <div className="space-y-6 pb-12 relative">
-            {showCelebration && (
-                <div 
-                    onClick={() => setShowCelebration(false)}
-                    className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 cursor-pointer animate-fade-in"
-                >
-                    <div className="relative max-w-sm w-full rounded-2xl bg-surface border border-border p-8 text-center space-y-4 animate-scale-up shadow-2xl">
-                        <Trophy className="h-16 w-16 text-amber-500 fill-amber-500/20 mx-auto animate-bounce" />
-                        <div className="space-y-2">
-                            <h3 className="text-xl font-extrabold text-text-primary">Perfect Day Achieved! 🎉</h3>
-                            <p className="text-xs text-text-secondary leading-relaxed">
-                                Exceptional consistency! You have completed 100% of your habits today. Keep the momentum going to build a lasting streak.
-                            </p>
-                        </div>
-                        <button
-                            onClick={() => setShowCelebration(false)}
-                            className="w-full py-2 bg-primary text-white text-xs font-semibold rounded-lg hover:bg-blue-600 transition-colors focus:outline-none"
-                        >
-                            Awesome!
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            {activeStreakCount > 0 && (
-                <div className="rounded-xl bg-gradient-to-r from-orange-500/10 to-amber-500/10 border border-orange-500/20 p-4 flex items-center justify-between shadow-sm animate-pulse">
-                    <div className="flex items-center gap-3">
-                        <Flame className="h-6 w-6 text-orange-500 fill-orange-500" />
-                        <div>
-                            <p className="font-semibold text-text-primary text-sm">You are on fire today, {user?.fullName?.split(' ')[0]}!</p>
-                            <p className="text-xs text-text-secondary">Maintaining active streaks on {activeStreakCount} {activeStreakCount === 1 ? 'habit' : 'habits'}. Keep it rolling!</p>
-                        </div>
-                    </div>
-                    <Link to="/board" className="text-xs font-bold text-orange-500 hover:underline">View Habit Board →</Link>
-                </div>
-            )}
-
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold text-text-primary">{getTimeGreeting()}, {user?.fullName?.split(' ')[0] || 'User'}!</h1>
-                    <p className="text-text-secondary mt-0.5 text-sm">{format(today, 'EEEE, MMMM do')}</p>
-                </div>
-                <Link to="/board" className="flex items-center rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-white hover:bg-blue-600 transition-colors shadow-sm">
-                    <Plus className="mr-2 h-4 w-4" />
-                    Manage Habits
-                </Link>
-            </div>
-
-            <div className="grid gap-6 md:grid-cols-3">
-                <div className="rounded-xl bg-surface p-6 shadow-sm border border-border flex flex-col justify-between">
-                    <div className="border-b border-border/50 pb-2">
-                        <h3 className="text-xs font-bold text-text-secondary uppercase tracking-wider">Today's Progress</h3>
-                    </div>
-                    <div className="mt-4 flex flex-col items-center justify-center">
-                        <div className="relative h-36 w-36">
-                            <svg className="h-full w-full" viewBox="0 0 100 100">
-                                <circle
-                                    className="text-gray-100 dark:text-gray-800"
-                                    strokeWidth="10"
-                                    stroke="currentColor"
-                                    fill="transparent"
-                                    r="40"
-                                    cx="50"
-                                    cy="50"
-                                />
-                                <circle
-                                    className="text-primary transition-all duration-700 ease-out"
-                                    strokeWidth="10"
-                                    strokeDasharray={251.2}
-                                    strokeDashoffset={251.2 - (251.2 * percentage) / 100}
-                                    strokeLinecap="round"
-                                    stroke="currentColor"
-                                    fill="transparent"
-                                    r="40"
-                                    cx="50"
-                                    cy="50"
-                                    transform="rotate(-90 50 50)"
-                                />
-                            </svg>
-                            <div className="absolute top-0 left-0 flex h-full w-full flex-col items-center justify-center">
-                                <span className="text-3xl font-extrabold text-text-primary">{percentage}%</span>
-                                <span className="text-[10px] font-bold text-text-secondary uppercase tracking-wider">Done</span>
-                            </div>
-                        </div>
-                        <p className="mt-4 text-center text-sm font-bold text-text-secondary">
-                            {percentage === 100 ? (
-                                <span className="text-success flex items-center gap-1">
-                                    <Trophy className="h-4 w-4 text-amber-500 fill-amber-500 animate-bounce" />
-                                    Perfect day! 🎉
-                                </span>
-                            ) : (
-                                'Keep pushing goals!'
                             )}
-                        </p>
-                        {stats.total - stats.completed > 0 && (
-                            <p className="text-center text-xs text-text-secondary mt-1">
-                                {stats.total - stats.completed} habits left today
-                            </p>
-                        )}
-                    </div>
-                </div>
+                        </div>
+                    </form>
+                </Panel>
+            )}
 
-                <div className="md:col-span-2 rounded-xl bg-surface p-6 shadow-sm border border-border">
-                    <div className="border-b border-border/50 pb-3 mb-4 flex items-center justify-between">
-                        <h3 className="text-xs font-bold text-text-secondary uppercase tracking-wider">Today's Habits Checklist</h3>
-                        <span className="text-xs font-semibold text-text-secondary">
-                            {stats.completed} of {stats.total} completed
-                        </span>
-                    </div>
+            {error && <ErrorBanner message={error} onRetry={fetchDashboard} />}
+            {actionError && <ErrorBanner message={actionError} />}
 
-                    <div className="space-y-3">
-                        {habits.filter(h => h.isActive).map(habit => {
-                            const isCompleted = completions.includes(habit.id);
-                            const savedTarget = localStorage.getItem(`habitTarget_${habit.id}`);
-                            const target = savedTarget ? parseInt(savedTarget, 10) : 5;
+            {loading ? (
+                <LoadingState label="Loading today's ledger" />
+            ) : (
+                <>
+                    {/* 3-Metric Summary Strip */}
+                    <section className="grid grid-cols-1 sm:grid-cols-3 gap-4" aria-label="Daily metrics">
+                        <MetricCard
+                            label="Completed today"
+                            value={`${completedTodayCount} / ${activeHabitsCount}`}
+                            icon={CheckCircle2}
+                        />
+                        <MetricCard
+                            label="Best active streak"
+                            value={`${bestStreak} ${bestStreak === 1 ? 'day' : 'days'}`}
+                            icon={Flame}
+                            accent="ochre"
+                        />
+                        <MetricCard
+                            label="7-day consistency"
+                            value={`${sevenDayRate}%`}
+                            icon={Activity}
+                        />
+                    </section>
 
-                            return (
-                                <div 
-                                    key={habit.id} 
-                                    style={{ borderLeft: `4px solid ${habit.color || 'var(--color-primary)'}` }}
-                                    className="flex items-center justify-between rounded-lg border border-border p-4 transition-colors bg-background/30 hover:bg-background/80"
-                                >
-                                    <div className="flex items-center">
-                                        <span className="text-2xl mr-4">{habit.icon || '📝'}</span>
-                                        <div>
-                                            <span className={`font-semibold text-sm sm:text-base ${isCompleted ? 'text-text-secondary line-through opacity-60' : 'text-text-primary'}`}>
-                                                {habit.name}
-                                            </span>
-                                            <p className="text-[10px] text-text-secondary mt-0.5 uppercase tracking-wide">
-                                                Goal: {target}x a week
-                                            </p>
+                    {allDone && (
+                        <Panel
+                            surface="sidebar"
+                            padding="sm"
+                            className="border-ochre flex items-center justify-between gap-3"
+                        >
+                            <div className="flex items-center gap-2.5">
+                                <ShieldCheck className="h-[18px] w-[18px] text-ochre shrink-0" aria-hidden="true" />
+                                <span className="text-sm font-semibold text-main">All habits logged for today.</span>
+                            </div>
+                            <span className="font-mono text-xs text-ochre tabular-nums">100%</span>
+                        </Panel>
+                    )}
+
+                    {/* Daily Habits Checklist */}
+                    <section className="flex flex-col gap-3" aria-label="Habit checklist">
+                        <div className="flex items-center justify-between">
+                            <h2 className="font-display text-xl font-semibold text-main">Daily habits</h2>
+                            <span className="font-mono text-xs text-muted uppercase">Last 7 days</span>
+                        </div>
+
+                        {habits.length === 0 ? (
+                            <EmptyState
+                                title="No active habits yet"
+                                description="Add your first daily habit to begin building a reliable completion record."
+                                action={
+                                    <Button onClick={() => setShowQuickAdd(true)}>
+                                        <Plus className="h-4 w-4" aria-hidden="true" />
+                                        <span>Create your first habit</span>
+                                    </Button>
+                                }
+                            />
+                        ) : (
+                            <div className="flex flex-col gap-2.5">
+                                {habits.map((habit) => {
+                                    const summary = ledgerMap.get(habit.id);
+                                    const done = summary?.completedToday ?? false;
+                                    const streak = summary?.currentStreak ?? 0;
+                                    const last7 = summary?.last7Days ?? [];
+                                    const isToggling = Boolean(togglingIds[habit.id]);
+
+                                    return (
+                                        <div
+                                            key={habit.id}
+                                            className={clsx(
+                                                'w-full rounded border-[1.5px] border-b-[3px] border-warm-border px-4 py-3.5 flex items-center justify-between gap-4 transition-colors duration-100',
+                                                done ? 'bg-sidebar' : 'bg-card hover:border-ink'
+                                            )}
+                                        >
+                                            <button
+                                                type="button"
+                                                role="checkbox"
+                                                aria-checked={done}
+                                                disabled={isToggling}
+                                                onClick={() => void handleToggleHabit(habit.id)}
+                                                className="flex-1 min-w-0 flex items-center gap-3.5 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ochre rounded-sm"
+                                            >
+                                                <span
+                                                    className={clsx(
+                                                        'flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border-[1.5px] border-ink transition-colors duration-100',
+                                                        done ? 'bg-ink text-on-ink' : 'bg-card text-transparent'
+                                                    )}
+                                                    aria-hidden="true"
+                                                >
+                                                    {done && <Check className="h-4 w-4 stroke-[2.5]" />}
+                                                </span>
+
+                                                <div className="flex flex-col min-w-0">
+                                                    <span
+                                                        className={clsx(
+                                                            'text-base font-semibold truncate',
+                                                            done ? 'text-muted line-through' : 'text-main'
+                                                        )}
+                                                    >
+                                                        {habit.name}
+                                                    </span>
+                                                    <span className="font-mono text-xs text-muted tabular-nums">
+                                                        {streak}d streak
+                                                    </span>
+                                                </div>
+                                            </button>
+
+                                            <div className="flex items-center gap-3 shrink-0">
+                                                {/* 7-day completion dots */}
+                                                <div
+                                                    className="hidden sm:flex items-center gap-1.5"
+                                                    aria-label={`Last 7 days for ${habit.name}`}
+                                                >
+                                                    {last7.map((day) => {
+                                                        const dayLabel = format(parseDateOnlyLocal(day.date), 'EEE, MMM d');
+                                                        return (
+                                                            <span
+                                                                key={day.date}
+                                                                title={`${dayLabel}: ${day.completed ? 'Completed' : 'Missed'}`}
+                                                                aria-label={`${dayLabel}: ${day.completed ? 'Completed' : 'Missed'}`}
+                                                                className={clsx(
+                                                                    'h-2.5 w-2.5 rounded-full',
+                                                                    day.completed ? 'bg-ochre' : 'bg-warm-border'
+                                                                )}
+                                                            />
+                                                        );
+                                                    })}
+                                                </div>
+
+                                                <Link
+                                                    to={`/habits/${habit.id}`}
+                                                    aria-label={`View analytics for ${habit.name}`}
+                                                    title="View analytics"
+                                                    className="flex h-7 w-7 items-center justify-center rounded border border-transparent text-muted hover:border-warm-border hover:bg-page hover:text-main transition-colors"
+                                                >
+                                                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                                                </Link>
+                                            </div>
                                         </div>
-                                    </div>
-                                    <button
-                                        onClick={() => toggleHabit(habit.id)}
-                                        className={`flex h-9 w-9 items-center justify-center rounded-full transition-all border-2 ${
-                                            isCompleted
-                                                ? 'bg-success text-white border-success shadow-sm shadow-success/30'
-                                                : 'border-border text-transparent hover:border-primary'
-                                        }`}
-                                    >
-                                        <Check className="h-5 w-5" />
-                                    </button>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
-            </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </section>
+                </>
+            )}
         </div>
     );
 };
