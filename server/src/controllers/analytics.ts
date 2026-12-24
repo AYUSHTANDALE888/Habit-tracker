@@ -400,3 +400,111 @@ export const getCohortRetention = async (req: AuthRequest, res: Response): Promi
         res.status(500).json({ error: 'Unable to calculate cohort retention' });
     }
 };
+
+export const getProfileActivity = async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const userId = req.user!.id;
+        const todayStr = resolveTodayParam(req.query.today);
+        if (!todayStr) {
+            res.status(400).json({ error: 'Invalid today query parameter (expected YYYY-MM-DD)' });
+            return;
+        }
+
+        const [habits, completions] = await Promise.all([
+            prisma.habit.findMany({
+                where: { userId },
+                orderBy: { createdAt: 'desc' },
+            }),
+            prisma.completion.findMany({
+                where: { userId },
+                include: { habit: { select: { name: true, isActive: true } } },
+                orderBy: { completedAt: 'desc' },
+            }),
+        ]);
+
+        const totalHabitsCreated = habits.length;
+        const activeHabitsList = habits.filter((h) => h.isActive);
+        const activeHabitsCount = activeHabitsList.length;
+        const totalCompletions = completions.length;
+
+        const datesByHabit = new Map<string, string[]>();
+        for (const c of completions) {
+            const dateStr = toDateOnlyString(c.date);
+            const list = datesByHabit.get(c.habitId);
+            if (list) {
+                list.push(dateStr);
+            } else {
+                datesByHabit.set(c.habitId, [dateStr]);
+            }
+        }
+
+        let bestRecordedStreak = 0;
+        for (const habit of habits) {
+            const habitDates = datesByHabit.get(habit.id) ?? [];
+            const { longestStreak } = computeStreaksFromDateStrings(habitDates, todayStr);
+            if (longestStreak > bestRecordedStreak) {
+                bestRecordedStreak = longestStreak;
+            }
+        }
+
+        // Overall consistency across active habits since each habit's creation date
+        let activeCompletionsSum = 0;
+        let activePossibleDaysSum = 0;
+        for (const habit of activeHabitsList) {
+            const createdDateStr = toDateOnlyString(habit.createdAt);
+            const effectiveDays = Math.max(1, diffCalendarDaysInclusive(createdDateStr, todayStr));
+            const uniqueDates = new Set(datesByHabit.get(habit.id) ?? []);
+            activeCompletionsSum += uniqueDates.size;
+            activePossibleDaysSum += effectiveDays;
+        }
+
+        const overallConsistency =
+            activePossibleDaysSum > 0
+                ? Math.min(100, Math.round((activeCompletionsSum / activePossibleDaysSum) * 100))
+                : 0;
+
+        type TimelineEvent = {
+            id: string;
+            type: 'habit_completed' | 'habit_created';
+            habitId: string;
+            habitName: string;
+            timestamp: string;
+            date: string;
+        };
+
+        const timelineEvents: TimelineEvent[] = [
+            ...completions.slice(0, 15).map((c) => ({
+                id: `completion-${c.id}`,
+                type: 'habit_completed' as const,
+                habitId: c.habitId,
+                habitName: c.habit.name,
+                timestamp: c.completedAt.toISOString(),
+                date: toDateOnlyString(c.date),
+            })),
+            ...habits.slice(0, 15).map((h) => ({
+                id: `habit-${h.id}`,
+                type: 'habit_created' as const,
+                habitId: h.id,
+                habitName: h.name,
+                timestamp: h.createdAt.toISOString(),
+                date: toDateOnlyString(h.createdAt),
+            })),
+        ]
+            .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+            .slice(0, 12);
+
+        res.json({
+            summary: {
+                totalHabitsCreated,
+                activeHabits: activeHabitsCount,
+                totalCompletions,
+                bestRecordedStreak,
+                overallConsistency,
+            },
+            recentActivity: timelineEvents,
+        });
+    } catch (error) {
+        console.error('Get profile activity error:', error);
+        res.status(500).json({ error: 'Unable to load profile activity' });
+    }
+};

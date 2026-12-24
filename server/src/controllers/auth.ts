@@ -70,6 +70,20 @@ const updateProfileSchema = z.object({
     avatarUrl: z.string().trim().url('Please enter a valid URL').optional().or(z.literal('')),
 });
 
+const changePasswordSchema = z
+    .object({
+        currentPassword: z.string().min(1, 'Current password is required'),
+        newPassword: z
+            .string()
+            .min(6, 'New password must be at least 6 characters')
+            .max(128, 'New password is too long'),
+        confirmPassword: z.string().min(1, 'Please confirm your new password'),
+    })
+    .refine((data) => data.newPassword === data.confirmPassword, {
+        message: 'New password and confirmation do not match',
+        path: ['confirmPassword'],
+    });
+
 export const register = async (req: Request, res: Response): Promise<void> => {
     try {
         const { email, password, fullName } = registerSchema.parse(req.body);
@@ -215,5 +229,43 @@ export const exportUserData = async (req: AuthRequest, res: Response): Promise<v
     } catch (error) {
         console.error('Export data error:', error);
         res.status(500).json({ error: 'Unable to export user data' });
+    }
+};
+
+export const changePassword = async (req: AuthRequest, res: Response): Promise<void> => {
+    try {
+        const { currentPassword, newPassword } = changePasswordSchema.parse(req.body);
+
+        if (currentPassword === newPassword) {
+            res.status(400).json({ error: 'New password must be different from your current password' });
+            return;
+        }
+
+        const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
+        if (!user) {
+            res.status(404).json({ error: 'Account not found' });
+            return;
+        }
+
+        const isCurrentValid = await bcrypt.compare(currentPassword, user.passwordHash);
+        if (!isCurrentValid) {
+            res.status(400).json({ error: 'Current password is incorrect' });
+            return;
+        }
+
+        const nextPasswordHash = await bcrypt.hash(newPassword, 10);
+        await prisma.user.update({
+            where: { id: user.id },
+            data: { passwordHash: nextPasswordHash },
+        });
+
+        res.json({ message: 'Password updated successfully' });
+    } catch (error) {
+        if (error instanceof z.ZodError) {
+            res.status(400).json({ error: error.issues[0]?.message || 'Invalid password input', issues: error.issues });
+            return;
+        }
+        console.error('Change password error:', error);
+        res.status(500).json({ error: 'Unable to update password' });
     }
 };

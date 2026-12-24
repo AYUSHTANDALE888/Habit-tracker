@@ -88,3 +88,23 @@ export interface UserDataExport {
         completedAt: string;
     }>;
 }
+
+export interface ProfileActivityEvent {
+    id: string;
+    type: 'habit_completed' | 'habit_created';
+    habitId: string;
+    habitName: string;
+    timestamp: string;
+    date: string;
+}
+
+export interface ProfileActivityResponse {
+    summary: {
+        totalHabitsCreated: number;
+        activeHabits: number;
+        totalCompletions: number;
+        bestRecordedStreak: number;
+        overallConsistency: number;
+    };
+    recentActivity: ProfileActivityEvent[];
+}
