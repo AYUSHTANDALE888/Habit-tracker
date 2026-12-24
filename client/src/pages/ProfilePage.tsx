@@ -10,11 +10,7 @@ import {
     Layers,
     Activity,
     TrendingUp,
-    Lock,
-    Eye,
-    EyeOff,
     Pencil,
-    Shield,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useAuth } from '../context/AuthContext';
@@ -31,7 +27,7 @@ import { ErrorBanner, LoadingState } from '../components/ui/StateViews';
 import { TextField } from '../components/ui/TextField';
 
 const ProfilePage = () => {
-    const { user, updateProfile, changePassword } = useAuth();
+    const { user, updateProfile } = useAuth();
 
     // Activity & timeline state
     const [activity, setActivity] = useState<ProfileActivityResponse | null>(null);
@@ -48,16 +44,6 @@ const ProfilePage = () => {
     const [profileStatus, setProfileStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
     const nameInputRef = useRef<HTMLInputElement>(null);
     const overviewSectionRef = useRef<HTMLDivElement>(null);
-
-    // Password change state
-    const [currentPassword, setCurrentPassword] = useState('');
-    const [newPassword, setNewPassword] = useState('');
-    const [confirmPassword, setConfirmPassword] = useState('');
-    const [showCurrentPw, setShowCurrentPw] = useState(false);
-    const [showNewPw, setShowNewPw] = useState(false);
-    const [showConfirmPw, setShowConfirmPw] = useState(false);
-    const [savingPassword, setSavingPassword] = useState(false);
-    const [passwordStatus, setPasswordStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
     const todayStr = toLocalDateString(new Date());
 
@@ -119,48 +105,6 @@ const ProfilePage = () => {
             setProfileStatus({ type: 'error', text: extractApiError(err, 'Unable to update profile.') });
         } finally {
             setSavingProfile(false);
-        }
-    };
-
-    const handleChangePassword = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setPasswordStatus(null);
-
-        if (!currentPassword) {
-            setPasswordStatus({ type: 'error', text: 'Enter your current password.' });
-            return;
-        }
-        if (newPassword.length < 6) {
-            setPasswordStatus({ type: 'error', text: 'New password must be at least 6 characters.' });
-            return;
-        }
-        if (newPassword !== confirmPassword) {
-            setPasswordStatus({ type: 'error', text: 'New password and confirmation do not match.' });
-            return;
-        }
-        if (currentPassword === newPassword) {
-            setPasswordStatus({
-                type: 'error',
-                text: 'New password must be different from your current password.',
-            });
-            return;
-        }
-
-        try {
-            setSavingPassword(true);
-            await changePassword({
-                currentPassword,
-                newPassword,
-                confirmPassword,
-            });
-            setCurrentPassword('');
-            setNewPassword('');
-            setConfirmPassword('');
-            setPasswordStatus({ type: 'success', text: 'Password updated successfully.' });
-        } catch (err) {
-            setPasswordStatus({ type: 'error', text: extractApiError(err, 'Unable to update password.') });
-        } finally {
-            setSavingPassword(false);
         }
     };
 
@@ -506,120 +450,6 @@ const ProfilePage = () => {
                     </Panel>
                 </section>
             </div>
-
-            {/* 5. Account Security */}
-            <section className="flex flex-col gap-3" aria-label="Account Security">
-                <div className="flex flex-col gap-0.5">
-                    <h2 className="font-display text-xl font-semibold text-main">Account Security</h2>
-                    <p className="text-xs sm:text-sm text-secondary">
-                        Update your password to keep your HabitFlow ledger secure.
-                    </p>
-                </div>
-
-                <Panel surface="card" padding="lg" className="flex flex-col gap-5">
-                    <AnimatePresence initial={false}>
-                        {passwordStatus && (
-                            <motion.div
-                                key="password-status"
-                                role="status"
-                                variants={alertVariants}
-                                initial="initial"
-                                animate="animate"
-                                exit="exit"
-                                className={
-                                    passwordStatus.type === 'success'
-                                        ? 'rounded border-[1.5px] border-border-token bg-subtle px-4 py-3 flex items-center gap-2.5 text-main'
-                                        : 'rounded border-[1.5px] border-danger bg-danger-bg px-4 py-3 flex items-center gap-2.5 text-danger-text'
-                                }
-                            >
-                                {passwordStatus.type === 'success' ? (
-                                    <CheckCircle2 className="h-[18px] w-[18px] text-mint-text shrink-0" aria-hidden="true" />
-                                ) : (
-                                    <AlertCircle className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                                )}
-                                <span className="text-sm font-medium">{passwordStatus.text}</span>
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
-
-                    <form onSubmit={handleChangePassword} className="flex flex-col gap-4" noValidate>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <TextField
-                                label="Current password"
-                                type={showCurrentPw ? 'text' : 'password'}
-                                autoComplete="current-password"
-                                required
-                                placeholder="Current password"
-                                value={currentPassword}
-                                onChange={(e) => setCurrentPassword(e.target.value)}
-                                leadingIcon={<Lock className="h-4 w-4" />}
-                                trailingAction={
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowCurrentPw((p) => !p)}
-                                        aria-label={showCurrentPw ? 'Hide current password' : 'Show current password'}
-                                        className="flex h-7 w-7 items-center justify-center rounded-sm text-muted hover:text-main cursor-pointer"
-                                    >
-                                        {showCurrentPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                                    </button>
-                                }
-                            />
-
-                            <TextField
-                                label="New password"
-                                type={showNewPw ? 'text' : 'password'}
-                                autoComplete="new-password"
-                                required
-                                placeholder="At least 6 characters"
-                                value={newPassword}
-                                onChange={(e) => setNewPassword(e.target.value)}
-                                leadingIcon={<Lock className="h-4 w-4" />}
-                                trailingAction={
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowNewPw((p) => !p)}
-                                        aria-label={showNewPw ? 'Hide new password' : 'Show new password'}
-                                        className="flex h-7 w-7 items-center justify-center rounded-sm text-muted hover:text-main cursor-pointer"
-                                    >
-                                        {showNewPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                                    </button>
-                                }
-                            />
-
-                            <TextField
-                                label="Confirm new password"
-                                type={showConfirmPw ? 'text' : 'password'}
-                                autoComplete="new-password"
-                                required
-                                placeholder="Repeat new password"
-                                value={confirmPassword}
-                                onChange={(e) => setConfirmPassword(e.target.value)}
-                                leadingIcon={<Lock className="h-4 w-4" />}
-                                trailingAction={
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowConfirmPw((p) => !p)}
-                                        aria-label={showConfirmPw ? 'Hide password confirmation' : 'Show password confirmation'}
-                                        className="flex h-7 w-7 items-center justify-center rounded-sm text-muted hover:text-main cursor-pointer"
-                                    >
-                                        {showConfirmPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                                    </button>
-                                }
-                            />
-                        </div>
-
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-border-token">
-                            <p className="inline-flex items-center gap-2 text-xs text-muted">
-                                <Shield className="h-3.5 w-3.5 text-secondary shrink-0" aria-hidden="true" />
-                                <span>Authenticated via httpOnly cookie session (7-day expiry).</span>
-                            </p>
-                            <Button type="submit" size="sm" loading={savingPassword} className="self-start sm:self-auto">
-                                {savingPassword ? 'Updating password…' : 'Update password'}
-                            </Button>
-                        </div>
-                    </form>
-                </Panel>
-            </section>
         </div>
     );
 };

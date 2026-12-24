@@ -172,11 +172,6 @@ const Login = () => {
                     )}
                 </Panel>
             </motion.main>
-
-            <footer className="mx-auto w-full max-w-[420px] flex items-center justify-between text-muted">
-                <span className="font-mono text-xs">SQLITE · PRISMA</span>
-                <span className="text-xs sm:text-sm">Minimalist Habit Ledger</span>
-            </footer>
         </div>
     );
 };
