@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Clock } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Clock } from 'lucide-react';
+import { format } from 'date-fns';
 import clsx from 'clsx';
 import api, { extractApiError } from '../lib/api';
 import {
@@ -10,6 +12,8 @@ import {
     toLocalDateString,
 } from '../lib/dates';
 import type { Habit, WeeklyCompletion } from '../types';
+import { AnimatedNumber } from '../components/ui/AnimatedNumber';
+import { CheckmarkDraw } from '../components/ui/CheckmarkDraw';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
 import { EmptyState, ErrorBanner, LoadingState } from '../components/ui/StateViews';
@@ -21,6 +25,11 @@ const WorkforcePage = () => {
     const [error, setError] = useState('');
     const [actionError, setActionError] = useState('');
     const [togglingKey, setTogglingKey] = useState<string | null>(null);
+    const [inspectedCell, setInspectedCell] = useState<{
+        habitName: string;
+        dateLabel: string;
+        done: boolean;
+    } | null>(null);
 
     const today = new Date();
     const todayStr = toLocalDateString(today);
@@ -54,23 +63,25 @@ const WorkforcePage = () => {
 
     const completionSet = new Set(completions.map((c) => `${c.habitId}::${c.date}`));
 
-    const handleToggleCell = async (habitId: string, dateStr: string) => {
-        const key = `${habitId}::${dateStr}`;
+    const handleToggleCell = async (habit: Habit, dateStr: string, dateLabel: string) => {
+        const key = `${habit.id}::${dateStr}`;
         if (togglingKey === key) return;
 
         setActionError('');
         const previousCompletions = completions;
         const exists = completionSet.has(key);
+        const nextDone = !exists;
 
         if (exists) {
-            setCompletions((prev) => prev.filter((c) => !(c.habitId === habitId && c.date === dateStr)));
+            setCompletions((prev) => prev.filter((c) => !(c.habitId === habit.id && c.date === dateStr)));
         } else {
-            setCompletions((prev) => [...prev, { habitId, date: dateStr }]);
+            setCompletions((prev) => [...prev, { habitId: habit.id, date: dateStr }]);
         }
+        setInspectedCell({ habitName: habit.name, dateLabel, done: nextDone });
 
         setTogglingKey(key);
         try {
-            await api.post('/completions/toggle', { habitId, date: dateStr });
+            await api.post('/completions/toggle', { habitId: habit.id, date: dateStr });
             const weeklyRes = await api.get<WeeklyCompletion[]>(`/completions/weekly?date=${todayStr}`);
             setCompletions(
                 weeklyRes.data.map((c) => ({
@@ -104,10 +115,45 @@ const WorkforcePage = () => {
                 eyebrow={weekRangeLabel}
                 title="Habit board"
                 subtitle="Click any day cell to toggle completion."
+                actions={
+                    <div className="min-h-[24px] flex items-center">
+                        <AnimatePresence mode="wait">
+                            {inspectedCell && (
+                                <motion.span
+                                    key={`${inspectedCell.habitName}-${inspectedCell.dateLabel}-${inspectedCell.done}`}
+                                    initial={{ opacity: 0, y: 2 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, y: -2 }}
+                                    transition={{ duration: 0.14, ease: 'easeOut' }}
+                                    className="inline-flex items-center gap-2 rounded border border-warm-border bg-card px-2.5 py-1 font-mono text-xs text-muted"
+                                >
+                                    <span
+                                        className={clsx(
+                                            'h-2 w-2 rounded-full',
+                                            inspectedCell.done ? 'bg-ochre' : 'bg-warm-border'
+                                        )}
+                                        aria-hidden="true"
+                                    />
+                                    <span className="text-main font-medium truncate max-w-[160px]">
+                                        {inspectedCell.habitName}
+                                    </span>
+                                    <span>·</span>
+                                    <span>{inspectedCell.dateLabel}</span>
+                                    <span>·</span>
+                                    <span className={inspectedCell.done ? 'text-ochre' : 'text-muted'}>
+                                        {inspectedCell.done ? 'Done' : 'Open'}
+                                    </span>
+                                </motion.span>
+                            )}
+                        </AnimatePresence>
+                    </div>
+                }
             />
 
-            {error && <ErrorBanner message={error} onRetry={fetchBoard} />}
-            {actionError && <ErrorBanner message={actionError} />}
+            <AnimatePresence initial={false}>
+                {error && <ErrorBanner key="board-err" message={error} onRetry={fetchBoard} />}
+                {actionError && <ErrorBanner key="board-action-err" message={actionError} />}
+            </AnimatePresence>
 
             {loading ? (
                 <LoadingState label="Loading habit board" />
@@ -118,7 +164,7 @@ const WorkforcePage = () => {
                     action={
                         <Link
                             to="/habits"
-                            className="inline-flex items-center rounded border-[1.5px] border-b-[3px] border-ink bg-ink px-4 py-2 text-xs font-semibold text-on-ink"
+                            className="inline-flex items-center rounded border-[1.5px] border-b-[3px] border-ink bg-ink px-4 py-2 text-xs font-semibold text-on-ink transition-[background-color,transform] duration-150 active:translate-y-[1px]"
                         >
                             Manage habits
                         </Link>
@@ -158,11 +204,14 @@ const WorkforcePage = () => {
                                     ).length;
 
                                     return (
-                                        <tr key={habit.id}>
+                                        <tr
+                                            key={habit.id}
+                                            className="hover:bg-subtle/20 transition-colors duration-150"
+                                        >
                                             <td className="sticky left-0 z-10 bg-card px-5 py-4 text-sm sm:text-base font-semibold text-main border-r border-warm-border whitespace-nowrap">
                                                 <Link
                                                     to={`/habits/${habit.id}`}
-                                                    className="hover:text-ochre transition-colors"
+                                                    className="hover:text-ochre transition-colors duration-150"
                                                 >
                                                     {habit.name}
                                                 </Link>
@@ -172,6 +221,7 @@ const WorkforcePage = () => {
                                                 const key = `${habit.id}::${day.dateStr}`;
                                                 const isDone = completionSet.has(key);
                                                 const isBusy = togglingKey === key;
+                                                const dateLabel = format(day.date, 'EEE, MMM d');
 
                                                 return (
                                                     <td key={day.dateStr} className="px-2 py-3.5 text-center">
@@ -179,23 +229,41 @@ const WorkforcePage = () => {
                                                             type="button"
                                                             aria-pressed={isDone}
                                                             disabled={isBusy}
-                                                            onClick={() => void handleToggleCell(habit.id, day.dateStr)}
-                                                            aria-label={`${isDone ? 'Unmark' : 'Mark'} ${habit.name} for ${day.shortDay} ${day.dayNum}`}
+                                                            onMouseEnter={() =>
+                                                                setInspectedCell({
+                                                                    habitName: habit.name,
+                                                                    dateLabel,
+                                                                    done: isDone,
+                                                                })
+                                                            }
+                                                            onFocus={() =>
+                                                                setInspectedCell({
+                                                                    habitName: habit.name,
+                                                                    dateLabel,
+                                                                    done: isDone,
+                                                                })
+                                                            }
+                                                            onMouseLeave={() => setInspectedCell(null)}
+                                                            onClick={() =>
+                                                                void handleToggleCell(habit, day.dateStr, dateLabel)
+                                                            }
+                                                            title={`${habit.name} · ${dateLabel}: ${isDone ? 'Completed' : 'Not logged'}`}
+                                                            aria-label={`${isDone ? 'Unmark' : 'Mark'} ${habit.name} for ${dateLabel}`}
                                                             className={clsx(
-                                                                'inline-flex h-8 w-8 items-center justify-center rounded border-[1.5px] border-b-[3px] transition-all duration-100 active:translate-y-[1px] active:border-b-[1.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ochre cursor-pointer disabled:opacity-60',
+                                                                'inline-flex h-8 w-8 items-center justify-center rounded border-[1.5px] border-b-[3px] transition-[background-color,border-color,color,transform] duration-180 ease-out active:duration-100 active:translate-y-[1px] active:border-b-[1.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ochre cursor-pointer disabled:opacity-60',
                                                                 isDone
-                                                                    ? 'border-ink bg-ink text-on-ink'
-                                                                    : 'border-warm-border bg-page text-muted hover:border-ink'
+                                                                    ? 'border-ochre bg-ochre text-white dark:text-ink-on-primary hover:opacity-90'
+                                                                    : 'border-warm-border bg-page text-muted hover:border-ink hover:bg-subtle/60'
                                                             )}
                                                         >
-                                                            {isDone && <Check className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />}
+                                                            <CheckmarkDraw checked={isDone} className="h-4 w-4" />
                                                         </button>
                                                     </td>
                                                 );
                                             })}
 
                                             <td className="px-5 py-4 text-right font-mono text-xs text-main tabular-nums whitespace-nowrap">
-                                                {doneThisWeek} / 7
+                                                <AnimatedNumber value={doneThisWeek} /> / 7
                                             </td>
                                         </tr>
                                     );
@@ -218,7 +286,7 @@ const WorkforcePage = () => {
                             </div>
                         </div>
                         <span className="font-mono text-2xl font-bold text-main tabular-nums shrink-0">
-                            {totalDone} / {totalPossible}
+                            <AnimatedNumber value={totalDone} /> / <AnimatedNumber value={totalPossible} />
                         </span>
                     </Panel>
                 </>

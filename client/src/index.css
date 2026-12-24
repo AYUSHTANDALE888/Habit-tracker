@@ -86,10 +86,12 @@
     font-family: var(--font-sans);
     background-color: var(--bg-page);
     color: var(--text-main);
+    transition: background-color 200ms cubic-bezier(0.4, 0, 0.2, 1), color 200ms cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   body {
     @apply bg-page text-main font-sans antialiased overflow-x-hidden;
+    transition: background-color 200ms cubic-bezier(0.4, 0, 0.2, 1), color 200ms cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   h1,
@@ -99,7 +101,23 @@
   }
 }
 
+.habit-title-strike {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-position: 0 54%;
+  background-repeat: no-repeat;
+  background-size: 0% 1.5px;
+  transition: background-size 180ms cubic-bezier(0.4, 0, 0.2, 1), color 180ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.habit-title-strike[data-completed="true"] {
+  background-size: 100% 1.5px;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .habit-title-strike {
+    transition: none;
+  }
+
   *,
   *::before,
   *::after {

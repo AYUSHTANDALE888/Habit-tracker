@@ -1,6 +1,8 @@
 import { forwardRef, useId } from 'react';
 import type { InputHTMLAttributes, ReactNode } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import clsx from 'clsx';
+import { alertVariants } from '../../lib/motion';
 
 interface TextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
     label: string;
@@ -30,8 +32,8 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
                         id={inputId}
                         aria-invalid={error ? 'true' : undefined}
                         className={clsx(
-                            'w-full rounded border-[1.5px] bg-card py-2.5 text-sm text-main placeholder:text-muted/70 transition-colors focus:border-ink focus:outline-none focus:ring-2 focus:ring-ochre/25',
-                            error ? 'border-danger' : 'border-warm-border',
+                            'w-full rounded border-[1.5px] bg-card py-2.5 text-sm text-main placeholder:text-muted/70 transition-[border-color,box-shadow,background-color] duration-150 ease-out focus:border-ink focus:outline-none focus:ring-2 focus:ring-ochre/25',
+                            error ? 'border-danger' : 'border-warm-border hover:border-muted',
                             leadingIcon ? 'pl-10' : 'pl-3.5',
                             trailingAction ? 'pr-11' : 'pr-3.5',
                             className
@@ -42,11 +44,21 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
                         <div className="absolute right-2 flex items-center">{trailingAction}</div>
                     )}
                 </div>
-                {error && (
-                    <p className="text-xs font-medium text-danger" role="alert">
-                        {error}
-                    </p>
-                )}
+                <AnimatePresence initial={false}>
+                    {error && (
+                        <motion.p
+                            key="field-error"
+                            variants={alertVariants}
+                            initial="initial"
+                            animate="animate"
+                            exit="exit"
+                            className="text-xs font-medium text-danger"
+                            role="alert"
+                        >
+                            {error}
+                        </motion.p>
+                    )}
+                </AnimatePresence>
             </div>
         );
     }
