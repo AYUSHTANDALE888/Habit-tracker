@@ -17,13 +17,13 @@ const variantClasses: Record<ButtonVariant, string> = {
     primary:
         'border-[1.5px] border-b-[3px] border-accent bg-accent text-on-accent hover:bg-accent-hover hover:border-accent-hover active:translate-y-[1px] active:border-b-[1.5px]',
     secondary:
-        'border-[1.5px] border-b-[3px] border-border-token bg-card text-main hover:border-accent hover:bg-mint-soft/70 active:translate-y-[1px] active:border-b-[1.5px]',
+        'border-[1.5px] border-b-[3px] border-border-token bg-subtle text-main hover:border-accent/70 hover:bg-elevated active:translate-y-[1px] active:border-b-[1.5px]',
     charcoal:
         'border-[1.5px] border-b-[3px] border-dark-action bg-dark-action text-on-dark-action hover:opacity-90 active:translate-y-[1px] active:border-b-[1.5px]',
     danger:
         'border-[1.5px] border-b-[3px] border-danger bg-danger-bg text-danger-text hover:opacity-95 active:translate-y-[1px] active:border-b-[1.5px]',
     ghost:
-        'border-[1.5px] border-transparent bg-transparent text-muted hover:bg-subtle hover:text-main active:translate-y-[1px]',
+        'border-[1.5px] border-transparent bg-transparent text-secondary hover:bg-subtle hover:text-main active:translate-y-[1px]',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {

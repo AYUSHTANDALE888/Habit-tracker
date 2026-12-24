@@ -74,12 +74,12 @@ const Register = () => {
                         <h1 className="font-display text-[28px] leading-[34px] font-semibold tracking-tight text-main">
                             Create account
                         </h1>
-                        <p className="text-sm text-muted">Start tracking your daily habits with zero clutter.</p>
+                        <p className="text-sm text-secondary">Start tracking your daily habits with zero clutter.</p>
                     </div>
 
                     {/* Mode Switcher */}
                     <div
-                        className="grid grid-cols-2 gap-1 rounded border-[1.5px] border-border-token bg-sidebar p-1"
+                        className="grid grid-cols-2 gap-1 rounded border-[1.5px] border-border-token bg-subtle p-1"
                         role="tablist"
                         aria-label="Authentication mode"
                     >
@@ -87,14 +87,14 @@ const Register = () => {
                             to="/login"
                             role="tab"
                             aria-selected="false"
-                            className="rounded-sm py-1.5 text-center text-xs font-semibold text-muted hover:text-main transition-colors duration-150"
+                            className="rounded-sm py-1.5 text-center text-xs font-semibold text-secondary hover:text-main transition-colors duration-150"
                         >
                             Sign in
                         </Link>
                         <span
                             role="tab"
                             aria-selected="true"
-                            className="rounded-sm border border-accent bg-mint-soft py-1.5 text-center text-xs font-semibold text-main"
+                            className="rounded-sm bg-accent py-1.5 text-center text-xs font-semibold text-on-accent"
                         >
                             Create account
                         </span>
@@ -155,7 +155,7 @@ const Register = () => {
                                     type="button"
                                     onClick={() => setShowPassword((prev) => !prev)}
                                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                                    className="flex h-7 w-7 items-center justify-center rounded-sm text-muted hover:text-accent-text transition-colors duration-150 cursor-pointer"
+                                    className="flex h-7 w-7 items-center justify-center rounded-sm text-muted hover:text-main transition-colors duration-150 cursor-pointer"
                                 >
                                     <AnimatePresence mode="wait" initial={false}>
                                         <motion.span

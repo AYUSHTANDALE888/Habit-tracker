@@ -16,16 +16,16 @@ import { ConfirmDialog, EmptyState, ErrorBanner, LoadingState } from '../compone
 
 const QUICK_TEMPLATES = [
     { name: 'Stretch 10 min', color: '#388186', icon: 'activity' },
-    { name: 'No caffeine after 2pm', color: '#2E2B2B', icon: 'coffee' },
+    { name: 'No caffeine after 2pm', color: '#292929', icon: 'coffee' },
     { name: 'Walk 8,000 steps', color: '#A5E9E1', icon: 'footprints' },
 ];
 
 const ACCENT_COLORS = [
     { name: 'Muted Teal', value: '#388186' },
-    { name: 'Charcoal', value: '#2E2B2B' },
+    { name: 'Charcoal', value: '#292929' },
     { name: 'Soft Mint', value: '#A5E9E1' },
-    { name: 'Deep Teal', value: '#2E6D72' },
-    { name: 'Slate', value: '#5E5858' },
+    { name: 'Deep Teal', value: '#2D6B70' },
+    { name: 'Graphite', value: '#595959' },
 ];
 
 const HabitsPage = () => {
@@ -222,7 +222,7 @@ const HabitsPage = () => {
                         <Panel surface="card" padding="md" className="border-accent">
                             <form onSubmit={handleCreateHabit} className="flex flex-col gap-4">
                                 <div className="flex flex-col gap-1.5">
-                                    <label htmlFor="create-habit-name" className="text-xs font-medium text-main">
+                                    <label htmlFor="create-habit-name" className="text-xs font-medium text-secondary">
                                         Habit name
                                     </label>
                                     <input
@@ -234,13 +234,13 @@ const HabitsPage = () => {
                                         value={createName}
                                         onChange={(e) => setCreateName(e.target.value)}
                                         placeholder="e.g., Cold shower"
-                                        className="w-full rounded border-[1.5px] border-border-token bg-page px-3.5 py-2 text-sm text-main placeholder:text-muted/70 transition-[border-color,box-shadow,background-color] duration-150 focus:border-accent focus:bg-card focus:outline-none focus:ring-2 focus:ring-mint-surface/60"
+                                        className="w-full rounded border-[1.5px] border-border-token bg-page px-3.5 py-2 text-sm text-main placeholder:text-muted transition-[border-color,box-shadow,background-color] duration-150 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
                                     />
                                 </div>
 
                                 <div className="flex flex-wrap items-center justify-between gap-4">
                                     <div className="flex items-center gap-2">
-                                        <span className="text-xs text-muted">Marker color:</span>
+                                        <span className="text-xs text-secondary">Marker color:</span>
                                         <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Habit marker color">
                                             {ACCENT_COLORS.map((swatch) => (
                                                 <button
@@ -294,9 +294,9 @@ const HabitsPage = () => {
                         initial="initial"
                         animate="animate"
                         exit="exit"
-                        className="rounded border-[1.5px] border-accent bg-mint-soft px-4 py-2.5 flex items-center gap-2.5 text-main"
+                        className="rounded border-[1.5px] border-border-token bg-card px-4 py-2.5 flex items-center gap-2.5 text-main"
                     >
-                        <CheckCircle2 className="h-[18px] w-[18px] text-accent-text shrink-0" aria-hidden="true" />
+                        <CheckCircle2 className="h-[18px] w-[18px] text-mint-text shrink-0" aria-hidden="true" />
                         <span className="text-sm font-medium">{successMsg}</span>
                     </motion.div>
                 )}
@@ -383,7 +383,7 @@ const HabitsPage = () => {
                                         }}
                                         className="overflow-hidden border-b border-border-token last:border-b-0"
                                     >
-                                        <div className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-mint-soft/25 transition-colors duration-150">
+                                        <div className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-elevated/35 transition-colors duration-150">
                                             {isEditing ? (
                                                 <form
                                                     onSubmit={(e) => {
@@ -402,7 +402,7 @@ const HabitsPage = () => {
                                                         maxLength={80}
                                                         autoFocus
                                                         onChange={(e) => setEditingName(e.target.value)}
-                                                        className="flex-1 rounded border-[1.5px] border-accent bg-page px-3 py-1.5 text-sm text-main transition-[border-color,box-shadow] duration-150 focus:outline-none focus:ring-2 focus:ring-mint-surface/60"
+                                                        className="flex-1 rounded border-[1.5px] border-accent bg-page px-3 py-1.5 text-sm text-main transition-[border-color,box-shadow] duration-150 focus:outline-none focus:ring-2 focus:ring-accent/25"
                                                     />
                                                     <div className="flex items-center gap-2">
                                                         <Button type="submit" size="sm" loading={savingEdit}>
@@ -436,7 +436,9 @@ const HabitsPage = () => {
                                                             <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs text-muted tabular-nums">
                                                                 <span>Added {format(new Date(habit.createdAt), 'MMM d, yyyy')}</span>
                                                                 <span aria-hidden="true">·</span>
-                                                                <span className="text-accent-text font-semibold">{streak}d streak</span>
+                                                                <span className={streak > 0 ? 'text-mint-text font-semibold' : 'text-muted'}>
+                                                                    {streak}d streak
+                                                                </span>
                                                                 <span aria-hidden="true">·</span>
                                                                 <span>{habit.isActive ? 'Active' : 'Archived'}</span>
                                                             </div>
@@ -446,9 +448,9 @@ const HabitsPage = () => {
                                                     <div className="flex items-center gap-2 shrink-0">
                                                         <Link
                                                             to={`/habits/${habit.id}`}
-                                                            className="inline-flex items-center gap-1.5 rounded border-[1.5px] border-b-[3px] border-border-token bg-page px-3 py-1.5 text-xs font-semibold text-main hover:border-accent hover:bg-mint-soft/70 active:translate-y-[1px] active:border-b-[1.5px] transition-[background-color,border-color,transform] duration-150 active:duration-100"
+                                                            className="inline-flex items-center gap-1.5 rounded border-[1.5px] border-b-[3px] border-border-token bg-subtle px-3 py-1.5 text-xs font-semibold text-main hover:border-accent/70 hover:bg-elevated active:translate-y-[1px] active:border-b-[1.5px] transition-[background-color,border-color,transform] duration-150 active:duration-100"
                                                         >
-                                                            <BarChart2 className="h-4 w-4 text-accent-text" aria-hidden="true" />
+                                                            <BarChart2 className="h-4 w-4 text-secondary" aria-hidden="true" />
                                                             <span>Analytics</span>
                                                         </Link>
                                                         <button
@@ -456,7 +458,7 @@ const HabitsPage = () => {
                                                             onClick={() => startEditing(habit)}
                                                             aria-label={`Edit ${habit.name}`}
                                                             title={`Edit ${habit.name}`}
-                                                            className="inline-flex h-9 w-9 items-center justify-center rounded border-[1.5px] border-border-token bg-card text-muted hover:border-accent hover:bg-mint-soft/60 hover:text-main active:translate-y-[1px] transition-[background-color,border-color,color,transform] duration-150 active:duration-100 cursor-pointer"
+                                                            className="inline-flex h-9 w-9 items-center justify-center rounded border-[1.5px] border-border-token bg-subtle text-secondary hover:border-accent/70 hover:bg-elevated hover:text-main active:translate-y-[1px] transition-[background-color,border-color,color,transform] duration-150 active:duration-100 cursor-pointer"
                                                         >
                                                             <Pencil className="h-4 w-4" aria-hidden="true" />
                                                         </button>
@@ -465,7 +467,7 @@ const HabitsPage = () => {
                                                             onClick={() => setHabitToDelete(habit)}
                                                             aria-label={`Delete ${habit.name}`}
                                                             title={`Delete ${habit.name}`}
-                                                            className="inline-flex h-9 w-9 items-center justify-center rounded border-[1.5px] border-border-token bg-card text-muted hover:border-danger hover:bg-danger-bg/60 hover:text-danger-text active:translate-y-[1px] transition-[background-color,border-color,color,transform] duration-150 active:duration-100 cursor-pointer"
+                                                            className="inline-flex h-9 w-9 items-center justify-center rounded border-[1.5px] border-border-token bg-subtle text-secondary hover:border-danger hover:bg-danger-bg hover:text-danger-text active:translate-y-[1px] transition-[background-color,border-color,color,transform] duration-150 active:duration-100 cursor-pointer"
                                                         >
                                                             <Trash2 className="h-4 w-4" aria-hidden="true" />
                                                         </button>

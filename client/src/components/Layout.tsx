@@ -70,7 +70,7 @@ const Layout = () => {
                     </div>
 
                     <LayoutGroup id="sidebar-nav">
-                        <nav className="p-4 flex flex-col gap-1.5" aria-label="Primary">
+                        <nav className="p-3.5 flex flex-col gap-1" aria-label="Primary">
                             {NAV_ITEMS.map((item) => {
                                 const active = isItemActive(item.href);
                                 return (
@@ -79,15 +79,15 @@ const Layout = () => {
                                         to={item.href}
                                         aria-current={active ? 'page' : undefined}
                                         className={clsx(
-                                            'relative flex items-center gap-3 rounded border-[1.5px] border-transparent px-3.5 py-2.5 text-sm font-semibold transition-colors duration-150',
-                                            active ? 'text-main' : 'text-muted hover:bg-subtle hover:text-main'
+                                            'relative flex items-center gap-3 rounded border border-transparent px-3.5 py-2.5 text-sm font-semibold transition-colors duration-150',
+                                            active ? 'text-main' : 'text-secondary hover:bg-subtle/70 hover:text-main'
                                         )}
                                     >
                                         {active && (
                                             <motion.span
                                                 layoutId="sidebar-active-pill"
                                                 transition={NAV_PILL_TRANSITION}
-                                                className="absolute inset-0 rounded border-[1.5px] border-accent bg-mint-soft"
+                                                className="absolute inset-0 rounded border border-border-token bg-card"
                                                 aria-hidden="true"
                                             >
                                                 <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-accent" />
@@ -114,7 +114,7 @@ const Layout = () => {
                         type="button"
                         onClick={toggleTheme}
                         aria-label={isDarkMode ? 'Switch to Warm White light theme' : 'Switch to Charcoal dark theme'}
-                        className="flex items-center justify-between w-full rounded border-[1.5px] border-transparent px-3 py-2 text-xs font-semibold text-muted hover:border-border-token hover:bg-card hover:text-main transition-[background-color,border-color,color,transform] duration-150 active:translate-y-[1px] active:duration-100 cursor-pointer"
+                        className="flex items-center justify-between w-full rounded border border-transparent px-3 py-2 text-xs font-semibold text-secondary hover:border-border-token hover:bg-subtle hover:text-main transition-[background-color,border-color,color,transform] duration-150 active:translate-y-[1px] active:duration-100 cursor-pointer"
                     >
                         <span className="flex items-center gap-2.5">
                             <AnimatePresence mode="wait" initial={false}>
@@ -124,7 +124,7 @@ const Layout = () => {
                                     animate={{ opacity: 1, rotate: 0, scale: 1 }}
                                     exit={{ opacity: 0, rotate: 20, scale: 0.85 }}
                                     transition={{ duration: 0.16, ease: 'easeOut' }}
-                                    className="flex items-center text-accent-text"
+                                    className="flex items-center text-secondary"
                                 >
                                     {isDarkMode ? (
                                         <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -135,19 +135,19 @@ const Layout = () => {
                             </AnimatePresence>
                             <span>{isDarkMode ? 'Charcoal' : 'Warm White'}</span>
                         </span>
-                        <span className="font-mono text-[11px] uppercase">{isDarkMode ? 'Dark' : 'Light'}</span>
+                        <span className="font-mono text-[11px] text-muted uppercase">{isDarkMode ? 'Dark' : 'Light'}</span>
                     </button>
 
-                    <div className="flex items-center justify-between gap-2.5 px-1 pt-1">
+                    <div className="flex items-center justify-between gap-2.5 rounded border border-border-token/80 bg-subtle/50 px-2.5 py-2">
                         <div className="flex items-center gap-2.5 min-w-0">
                             {user?.avatarUrl ? (
                                 <img
                                     src={user.avatarUrl}
                                     alt={displayName}
-                                    className="h-8 w-8 shrink-0 rounded border-[1.5px] border-border-token object-cover"
+                                    className="h-8 w-8 shrink-0 rounded border border-border-token object-cover"
                                 />
                             ) : (
-                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded border-[1.5px] border-border-token bg-mint-soft font-mono text-xs font-bold text-main">
+                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-border-token bg-card font-mono text-xs font-bold text-main">
                                     {initials}
                                 </div>
                             )}
@@ -161,7 +161,7 @@ const Layout = () => {
                             onClick={() => void logout()}
                             aria-label="Sign out"
                             title="Sign out"
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded border-[1.5px] border-transparent text-muted hover:border-border-token hover:bg-card hover:text-main transition-[background-color,border-color,color,transform] duration-150 active:translate-y-[1px] active:duration-100 cursor-pointer"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-transparent text-muted hover:border-border-token hover:bg-card hover:text-main transition-[background-color,border-color,color,transform] duration-150 active:translate-y-[1px] active:duration-100 cursor-pointer"
                         >
                             <LogOut className="h-4 w-4" aria-hidden="true" />
                         </button>
@@ -181,7 +181,7 @@ const Layout = () => {
                             type="button"
                             onClick={toggleTheme}
                             aria-label={isDarkMode ? 'Switch to light theme' : 'Switch to dark theme'}
-                            className="flex h-9 w-9 items-center justify-center rounded border-[1.5px] border-border-token bg-card text-accent-text transition-[background-color,border-color,transform] duration-150 active:translate-y-[1px] active:duration-100 cursor-pointer"
+                            className="flex h-9 w-9 items-center justify-center rounded border-[1.5px] border-border-token bg-card text-secondary hover:text-main transition-[background-color,border-color,transform] duration-150 active:translate-y-[1px] active:duration-100 cursor-pointer"
                         >
                             {isDarkMode ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
                         </button>
@@ -223,12 +223,18 @@ const Layout = () => {
                                                 onClick={() => setOpenForPath(null)}
                                                 aria-current={active ? 'page' : undefined}
                                                 className={clsx(
-                                                    'flex items-center gap-3 rounded border-[1.5px] px-3 py-2 text-sm font-semibold transition-colors duration-150',
+                                                    'relative flex items-center gap-3 rounded border px-3 py-2 text-sm font-semibold transition-colors duration-150',
                                                     active
-                                                        ? 'border-accent bg-mint-soft text-main'
-                                                        : 'border-transparent text-muted hover:bg-subtle hover:text-main'
+                                                        ? 'border-border-token bg-card text-main'
+                                                        : 'border-transparent text-secondary hover:bg-subtle hover:text-main'
                                                 )}
                                             >
+                                                {active && (
+                                                    <span
+                                                        className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-accent"
+                                                        aria-hidden="true"
+                                                    />
+                                                )}
                                                 <item.icon
                                                     className={clsx('h-[18px] w-[18px]', active ? 'text-accent-text' : 'text-muted')}
                                                     aria-hidden="true"
@@ -241,7 +247,7 @@ const Layout = () => {
 
                                 <div className="pt-2.5 border-t border-border-token flex items-center justify-between gap-3">
                                     <div className="flex items-center gap-2.5 min-w-0">
-                                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded border-[1.5px] border-border-token bg-mint-soft font-mono text-xs font-bold text-main">
+                                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-border-token bg-card font-mono text-xs font-bold text-main">
                                             {initials}
                                         </div>
                                         <div className="min-w-0">

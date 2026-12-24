@@ -34,8 +34,8 @@ const HabitChartTooltip = ({
 
     return (
         <div className="rounded border-[1.5px] border-border-token bg-card px-3 py-2 text-xs text-main transition-opacity duration-150">
-            <p className="font-mono text-[11px] text-muted">{item.payload?.fullLabel}</p>
-            <p className={clsx('font-mono font-bold mt-0.5', done ? 'text-accent-text' : 'text-muted')}>
+            <p className="font-mono text-[11px] text-secondary">{item.payload?.fullLabel}</p>
+            <p className={clsx('font-mono font-bold mt-0.5', done ? 'text-mint-text' : 'text-muted')}>
                 {done ? 'Completed' : 'Missed'}
             </p>
         </div>
@@ -176,8 +176,8 @@ const HabitAnalytics = () => {
                     <span>Back to habits</span>
                 </Link>
 
-                <div className="flex flex-col gap-1">
-                    <span className="font-mono text-xs text-accent-text uppercase tracking-wider">
+                <div className="flex flex-col gap-1.5">
+                    <span className="font-mono text-[11px] font-medium text-muted uppercase tracking-[0.12em]">
                         HABIT ANALYTICS · SINCE {format(new Date(habit.createdAt), 'MMM d, yyyy').toUpperCase()}
                     </span>
                     <div className="flex items-center gap-3">
@@ -199,7 +199,7 @@ const HabitAnalytics = () => {
                     label="Current streak"
                     value={<AnimatedNumber value={stats?.currentStreak ?? 0} suffix="d" />}
                     icon={Flame}
-                    accent="teal"
+                    accent="mint"
                 />
                 <MetricCard
                     label="Longest streak"
@@ -210,7 +210,6 @@ const HabitAnalytics = () => {
                     label="Total completions"
                     value={<AnimatedNumber value={stats?.totalCompletions ?? 0} />}
                     icon={CheckCircle2}
-                    accent="mint"
                 />
                 <MetricCard
                     label="Success rate"
@@ -225,13 +224,13 @@ const HabitAnalytics = () => {
             <Panel surface="card" padding="lg" className="flex flex-col gap-5">
                 <div className="flex items-center justify-between gap-2">
                     <h2 className="font-display text-xl font-semibold text-main">Last 30 days</h2>
-                    <span className="font-mono text-xs text-muted uppercase">DAILY LOG</span>
+                    <span className="font-mono text-[11px] text-muted uppercase tracking-wider">DAILY LOG</span>
                 </div>
 
                 {!hasAnyCompletions ? (
-                    <div className="py-10 text-center border border-dashed border-border-token rounded bg-sidebar">
+                    <div className="py-10 text-center border border-dashed border-border-token rounded bg-subtle">
                         <p className="text-sm font-medium text-main">No completions logged yet</p>
-                        <p className="text-xs text-muted mt-1">
+                        <p className="text-xs text-secondary mt-1">
                             Log this habit on the Dashboard or Habit Board to populate its 30-day history.
                         </p>
                     </div>
@@ -244,17 +243,17 @@ const HabitAnalytics = () => {
                                     interval={4}
                                     tickLine={false}
                                     axisLine={{ stroke: 'var(--border-color)' }}
-                                    tick={{ fill: 'var(--text-main)', fontSize: 11, fontFamily: 'Space Mono' }}
+                                    tick={{ fill: 'var(--text-secondary)', fontSize: 11, fontFamily: 'Space Mono' }}
                                 />
                                 <YAxis
                                     domain={[0, 1]}
                                     ticks={[0, 1]}
                                     tickLine={false}
                                     axisLine={false}
-                                    tick={{ fill: 'var(--text-main)', fontSize: 11, fontFamily: 'Space Mono' }}
+                                    tick={{ fill: 'var(--text-secondary)', fontSize: 11, fontFamily: 'Space Mono' }}
                                 />
                                 <Tooltip
-                                    cursor={{ fill: 'var(--accent-mint-soft)', opacity: 0.7 }}
+                                    cursor={{ fill: 'var(--bg-elevated)', opacity: 0.5 }}
                                     content={<HabitChartTooltip />}
                                 />
                                 <Bar
@@ -306,7 +305,7 @@ const HabitAnalytics = () => {
                             <span>Missed</span>
                         </span>
                         <span className="inline-flex items-center gap-1.5">
-                            <span className="h-3 w-3 rounded-sm bg-mint-surface border border-accent" aria-hidden="true" />
+                            <span className="h-3 w-3 rounded-sm bg-mint-surface border border-mint-surface" aria-hidden="true" />
                             <span>Completed</span>
                         </span>
                     </div>
@@ -328,9 +327,9 @@ const HabitAnalytics = () => {
                                 title={label}
                                 aria-label={label}
                                 className={clsx(
-                                    'h-4 sm:h-5 rounded-sm border transition-[background-color,border-color] duration-150 hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-default',
+                                    'h-4 sm:h-5 rounded-sm border transition-[background-color,border-color] duration-150 hover:border-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-default',
                                     done
-                                        ? 'bg-mint-surface border-accent'
+                                        ? 'bg-mint-surface border-mint-surface'
                                         : 'bg-subtle border-border-token'
                                 )}
                             />

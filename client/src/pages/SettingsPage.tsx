@@ -99,12 +99,12 @@ const SettingsPage = () => {
                         exit="exit"
                         className={
                             status.type === 'success'
-                                ? 'rounded border-[1.5px] border-accent bg-mint-soft px-4 py-3 flex items-center gap-2.5 text-main'
+                                ? 'rounded border-[1.5px] border-border-token bg-card px-4 py-3 flex items-center gap-2.5 text-main'
                                 : 'rounded border-[1.5px] border-danger bg-danger-bg px-4 py-3 flex items-center gap-2.5 text-danger-text'
                         }
                     >
                         {status.type === 'success' ? (
-                            <CheckCircle2 className="h-[18px] w-[18px] text-accent-text shrink-0" aria-hidden="true" />
+                            <CheckCircle2 className="h-[18px] w-[18px] text-mint-text shrink-0" aria-hidden="true" />
                         ) : (
                             <AlertCircle className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
                         )}
@@ -124,7 +124,7 @@ const SettingsPage = () => {
                                 className="h-12 w-12 shrink-0 rounded border-[1.5px] border-border-token object-cover"
                             />
                         ) : (
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded border-[1.5px] border-accent/40 bg-mint-soft font-mono text-sm font-bold text-main">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded border-[1.5px] border-border-token bg-subtle font-mono text-sm font-bold text-main">
                                 {initials}
                             </div>
                         )}
@@ -218,11 +218,15 @@ const SettingsPage = () => {
                 <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex flex-col gap-0.5">
                         <h2 className="text-base font-semibold text-main">Appearance</h2>
-                        <p className="text-sm text-muted">
+                        <p className="text-sm text-secondary">
                             Choose between Warm White and Charcoal surfaces. Stored on this browser.
                         </p>
                     </div>
-                    <div className="inline-flex rounded border-[1.5px] border-border-token bg-sidebar p-1 self-start sm:self-auto" role="group" aria-label="Theme selection">
+                    <div
+                        className="inline-flex rounded border-[1.5px] border-border-token bg-subtle p-1 self-start sm:self-auto"
+                        role="group"
+                        aria-label="Theme selection"
+                    >
                         <button
                             type="button"
                             aria-pressed={!isDarkMode}
@@ -230,11 +234,11 @@ const SettingsPage = () => {
                             className={clsx(
                                 'inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors duration-150 cursor-pointer',
                                 !isDarkMode
-                                    ? 'border border-accent bg-mint-soft text-main'
-                                    : 'text-muted hover:text-main'
+                                    ? 'bg-accent text-on-accent'
+                                    : 'text-secondary hover:text-main'
                             )}
                         >
-                            <Sun className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
+                            <Sun className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Warm White</span>
                         </button>
                         <button
@@ -244,11 +248,11 @@ const SettingsPage = () => {
                             className={clsx(
                                 'inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors duration-150 cursor-pointer',
                                 isDarkMode
-                                    ? 'border border-accent bg-mint-soft text-main'
-                                    : 'text-muted hover:text-main'
+                                    ? 'bg-accent text-on-accent'
+                                    : 'text-secondary hover:text-main'
                             )}
                         >
-                            <Moon className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
+                            <Moon className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Charcoal</span>
                         </button>
                     </div>
@@ -257,7 +261,7 @@ const SettingsPage = () => {
                 <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex flex-col gap-0.5">
                         <h2 className="text-base font-semibold text-main">Export ledger data</h2>
-                        <p className="text-sm text-muted">
+                        <p className="text-sm text-secondary">
                             Download a JSON copy of your profile, habits, and completion history.
                         </p>
                     </div>
@@ -268,7 +272,7 @@ const SettingsPage = () => {
                         onClick={() => void handleExportData()}
                         className="self-start sm:self-auto"
                     >
-                        {!exporting && <Download className="h-4 w-4 text-accent-text" aria-hidden="true" />}
+                        {!exporting && <Download className="h-4 w-4 text-secondary" aria-hidden="true" />}
                         <span>{exporting ? 'Exporting…' : 'Export JSON'}</span>
                     </Button>
                 </div>
@@ -276,13 +280,13 @@ const SettingsPage = () => {
 
             {/* Session Panel */}
             <Panel
-                surface="sidebar"
+                surface="card"
                 padding="lg"
                 className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
                 <div className="flex flex-col gap-0.5">
                     <h2 className="text-base font-semibold text-main">Session</h2>
-                    <p className="text-sm text-muted">Sign out of your HabitFlow account on this browser.</p>
+                    <p className="text-sm text-secondary">Sign out of your HabitFlow account on this browser.</p>
                 </div>
                 <Button
                     variant="danger"

@@ -37,8 +37,8 @@ const StatsTooltip = ({
 
     return (
         <div className="rounded border-[1.5px] border-border-token bg-card px-3 py-2 text-xs text-main transition-opacity duration-150">
-            <p className="font-mono text-[11px] text-muted">{item.payload?.fullLabel}</p>
-            <p className="font-mono font-bold text-accent-text mt-0.5 tabular-nums">
+            <p className="font-mono text-[11px] text-secondary">{item.payload?.fullLabel}</p>
+            <p className="font-mono font-bold text-mint-text mt-0.5 tabular-nums">
                 {count} {count === 1 ? 'completion' : 'completions'}
             </p>
         </div>
@@ -106,18 +106,18 @@ const StatsPage = () => {
         }
         if (activeHabits > 0 && count >= activeHabits) {
             return {
-                className: 'bg-accent border-accent text-on-accent',
+                className: 'bg-mint-surface border-mint-surface text-on-mint',
                 levelLabel: 'Full day',
             };
         }
         if (count >= 3) {
             return {
-                className: 'bg-mint-surface border-accent text-on-mint',
+                className: 'bg-accent border-accent text-on-accent',
                 levelLabel: 'High',
             };
         }
         return {
-            className: 'bg-mint-surface/55 border-accent/55',
+            className: 'bg-accent/55 border-accent/70',
             levelLabel: 'Partial',
         };
     };
@@ -130,7 +130,7 @@ const StatsPage = () => {
                 actions={
                     <LayoutGroup id="stats-range">
                         <div
-                            className="inline-flex rounded border-[1.5px] border-border-token bg-sidebar p-1"
+                            className="inline-flex rounded border-[1.5px] border-border-token bg-subtle p-1"
                             role="tablist"
                             aria-label="Statistics time range"
                         >
@@ -145,14 +145,14 @@ const StatsPage = () => {
                                         onClick={() => setTimeRange(range)}
                                         className={clsx(
                                             'relative rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors duration-150 cursor-pointer',
-                                            selected ? 'text-main' : 'text-muted hover:text-main'
+                                            selected ? 'text-on-accent' : 'text-secondary hover:text-main'
                                         )}
                                     >
                                         {selected && (
                                             <motion.span
                                                 layoutId="stats-range-pill"
                                                 transition={NAV_PILL_TRANSITION}
-                                                className="absolute inset-0 rounded-sm border border-accent bg-mint-soft"
+                                                className="absolute inset-0 rounded-sm bg-accent"
                                                 aria-hidden="true"
                                             />
                                         )}
@@ -179,7 +179,6 @@ const StatsPage = () => {
                             label={`Completions (${timeRange}d)`}
                             value={<AnimatedNumber value={rangeCompletions} />}
                             icon={CheckCheck}
-                            accent="teal"
                             hint={`Month total: ${stats.totalCompletions}`}
                         />
                         <MetricCard
@@ -201,15 +200,17 @@ const StatsPage = () => {
                     <Panel surface="card" padding="lg" className="flex flex-col gap-5">
                         <div className="flex items-center justify-between gap-2">
                             <h2 className="font-display text-xl font-semibold text-main">Daily completions</h2>
-                            <span className="font-mono text-xs text-muted uppercase">LAST {timeRange} DAYS</span>
+                            <span className="font-mono text-[11px] text-muted uppercase tracking-wider">
+                                LAST {timeRange} DAYS
+                            </span>
                         </div>
 
                         {!hasActivityInRange ? (
-                            <div className="py-12 px-4 text-center rounded border border-dashed border-border-token bg-sidebar">
+                            <div className="py-12 px-4 text-center rounded border border-dashed border-border-token bg-subtle">
                                 <p className="text-sm font-semibold text-main">
                                     No completions recorded in the last {timeRange} days
                                 </p>
-                                <p className="text-xs text-muted mt-1">
+                                <p className="text-xs text-secondary mt-1">
                                     Log habits on your Dashboard or Habit Board to see daily completion trends here.
                                 </p>
                             </div>
@@ -222,16 +223,16 @@ const StatsPage = () => {
                                             interval={timeRange === 30 ? 4 : timeRange === 14 ? 1 : 0}
                                             tickLine={false}
                                             axisLine={{ stroke: 'var(--border-color)' }}
-                                            tick={{ fill: 'var(--text-main)', fontSize: 11, fontFamily: 'Space Mono' }}
+                                            tick={{ fill: 'var(--text-secondary)', fontSize: 11, fontFamily: 'Space Mono' }}
                                         />
                                         <YAxis
                                             allowDecimals={false}
                                             tickLine={false}
                                             axisLine={false}
-                                            tick={{ fill: 'var(--text-main)', fontSize: 11, fontFamily: 'Space Mono' }}
+                                            tick={{ fill: 'var(--text-secondary)', fontSize: 11, fontFamily: 'Space Mono' }}
                                         />
                                         <Tooltip
-                                            cursor={{ fill: 'var(--accent-mint-soft)', opacity: 0.7 }}
+                                            cursor={{ fill: 'var(--bg-elevated)', opacity: 0.5 }}
                                             content={<StatsTooltip />}
                                         />
                                         <Bar
@@ -249,7 +250,7 @@ const StatsPage = () => {
                                                         key={entry.date}
                                                         fill={isFullDay ? 'var(--accent-mint)' : 'var(--accent-teal)'}
                                                         stroke={isFullDay ? 'var(--accent-teal)' : 'none'}
-                                                        strokeWidth={isFullDay ? 1.5 : 0}
+                                                        strokeWidth={isFullDay ? 1 : 0}
                                                     />
                                                 );
                                             })}
@@ -289,15 +290,15 @@ const StatsPage = () => {
                                     title="0 completions"
                                 />
                                 <span
-                                    className="h-3.5 w-3.5 rounded-sm bg-mint-surface/55 border border-accent/55"
+                                    className="h-3.5 w-3.5 rounded-sm bg-accent/55 border border-accent/70"
                                     title="1-2 completions"
                                 />
                                 <span
-                                    className="h-3.5 w-3.5 rounded-sm bg-mint-surface border border-accent"
+                                    className="h-3.5 w-3.5 rounded-sm bg-accent border border-accent"
                                     title="3+ completions"
                                 />
                                 <span
-                                    className="h-3.5 w-3.5 rounded-sm bg-accent border border-accent"
+                                    className="h-3.5 w-3.5 rounded-sm bg-mint-surface border border-mint-surface"
                                     title="All active habits"
                                 />
                                 <span>All</span>

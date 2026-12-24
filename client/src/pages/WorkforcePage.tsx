@@ -125,13 +125,13 @@ const WorkforcePage = () => {
                                     animate={{ opacity: 1, y: 0 }}
                                     exit={{ opacity: 0, y: -2 }}
                                     transition={{ duration: 0.14, ease: 'easeOut' }}
-                                    className="inline-flex items-center gap-2 rounded border border-border-token bg-card px-2.5 py-1 font-mono text-xs text-muted"
+                                    className="inline-flex items-center gap-2 rounded border border-border-token bg-card px-2.5 py-1 font-mono text-xs text-secondary"
                                 >
                                     <span
                                         className={clsx(
                                             'h-2.5 w-2.5 rounded-full border',
                                             inspectedCell.done
-                                                ? 'bg-mint-surface border-accent'
+                                                ? 'bg-mint-surface border-mint-surface'
                                                 : 'bg-subtle border-border-token'
                                         )}
                                         aria-hidden="true"
@@ -142,7 +142,7 @@ const WorkforcePage = () => {
                                     <span>·</span>
                                     <span>{inspectedCell.dateLabel}</span>
                                     <span>·</span>
-                                    <span className={inspectedCell.done ? 'text-accent-text font-semibold' : 'text-muted'}>
+                                    <span className={inspectedCell.done ? 'text-mint-text font-semibold' : 'text-muted'}>
                                         {inspectedCell.done ? 'Done' : 'Open'}
                                     </span>
                                 </motion.span>
@@ -178,8 +178,8 @@ const WorkforcePage = () => {
                     <Panel surface="card" padding="none" className="overflow-x-auto">
                         <table className="w-full text-left border-collapse">
                             <thead>
-                                <tr className="border-b-[1.5px] border-border-token bg-sidebar">
-                                    <th className="sticky left-0 z-10 bg-sidebar px-5 py-3.5 text-xs font-semibold text-main border-r border-border-token min-w-[180px]">
+                                <tr className="border-b-[1.5px] border-border-token bg-subtle">
+                                    <th className="sticky left-0 z-10 bg-subtle px-5 py-3.5 text-xs font-semibold text-main border-r border-border-token min-w-[180px]">
                                         Habit
                                     </th>
                                     {weekDays.map((day) => (
@@ -188,8 +188,8 @@ const WorkforcePage = () => {
                                             className={clsx(
                                                 'px-2 py-3 text-center font-mono text-xs min-w-[56px]',
                                                 day.isToday
-                                                    ? 'text-accent-text font-bold bg-mint-soft/70'
-                                                    : 'text-muted'
+                                                    ? 'text-accent-text font-bold border-b-2 border-b-accent'
+                                                    : 'text-secondary'
                                             )}
                                         >
                                             <div>{day.shortDay}</div>
@@ -210,7 +210,7 @@ const WorkforcePage = () => {
                                     return (
                                         <tr
                                             key={habit.id}
-                                            className="hover:bg-mint-soft/20 transition-colors duration-150"
+                                            className="hover:bg-elevated/30 transition-colors duration-150"
                                         >
                                             <td className="sticky left-0 z-10 bg-card px-5 py-4 text-sm sm:text-base font-semibold text-main border-r border-border-token whitespace-nowrap">
                                                 <Link
@@ -228,13 +228,7 @@ const WorkforcePage = () => {
                                                 const dateLabel = format(day.date, 'EEE, MMM d');
 
                                                 return (
-                                                    <td
-                                                        key={day.dateStr}
-                                                        className={clsx(
-                                                            'px-2 py-3.5 text-center',
-                                                            day.isToday && 'bg-mint-soft/25'
-                                                        )}
-                                                    >
+                                                    <td key={day.dateStr} className="px-2 py-3.5 text-center">
                                                         <button
                                                             type="button"
                                                             aria-pressed={isDone}
@@ -262,8 +256,8 @@ const WorkforcePage = () => {
                                                             className={clsx(
                                                                 'inline-flex h-8 w-8 items-center justify-center rounded border-[1.5px] border-b-[3px] transition-[background-color,border-color,color,transform] duration-180 ease-out active:duration-100 active:translate-y-[1px] active:border-b-[1.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer disabled:opacity-60',
                                                                 isDone
-                                                                    ? 'border-accent bg-mint-surface text-on-mint hover:brightness-95'
-                                                                    : 'border-border-token bg-page text-muted hover:border-accent hover:bg-mint-soft/60'
+                                                                    ? 'border-mint-surface bg-mint-surface text-on-mint hover:brightness-95'
+                                                                    : 'border-border-token bg-page text-muted hover:border-accent hover:bg-elevated'
                                                             )}
                                                         >
                                                             <CheckmarkDraw checked={isDone} className="h-4 w-4" />
@@ -284,17 +278,15 @@ const WorkforcePage = () => {
 
                     {/* Weekly Pace Summary */}
                     <Panel
-                        surface="sidebar"
+                        surface="card"
                         padding="md"
                         className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                     >
                         <div className="flex items-start sm:items-center gap-3">
-                            <span className="flex h-8 w-8 items-center justify-center rounded border border-accent/30 bg-mint-soft shrink-0">
-                                <Clock className="h-4 w-4 text-accent-text" aria-hidden="true" />
-                            </span>
+                            <Clock className="h-5 w-5 text-secondary shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
                             <div className="flex flex-col">
                                 <span className="text-base font-semibold text-main">Weekly pace</span>
-                                <span className="text-sm text-muted">{paceSummary}</span>
+                                <span className="text-sm text-secondary">{paceSummary}</span>
                             </div>
                         </div>
                         <span className="font-mono text-2xl font-bold text-main tabular-nums shrink-0">
