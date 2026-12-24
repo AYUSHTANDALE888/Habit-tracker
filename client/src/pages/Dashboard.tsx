@@ -1,16 +1,20 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, CheckCircle2, Flame, Activity, Plus, ShieldCheck, ArrowUpRight } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { CheckCircle2, Flame, Activity, Plus, ShieldCheck, ArrowUpRight, Check } from 'lucide-react';
+import { format } from 'date-fns';
 import clsx from 'clsx';
 import api, { extractApiError } from '../lib/api';
 import { formatHeaderDateLabel, parseDateOnlyLocal, toLocalDateString } from '../lib/dates';
+import { alertVariants, collapseVariants, listRowVariants } from '../lib/motion';
 import type { Habit, LedgerSummary } from '../types';
+import { AnimatedNumber } from '../components/ui/AnimatedNumber';
 import { Button } from '../components/ui/Button';
+import { CheckmarkDraw } from '../components/ui/CheckmarkDraw';
 import { MetricCard } from '../components/ui/MetricCard';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
 import { EmptyState, ErrorBanner, LoadingState } from '../components/ui/StateViews';
-import { format } from 'date-fns';
 
 const ACCENT_COLORS = [
     { name: 'Ochre', value: '#9B4500' },
@@ -26,6 +30,8 @@ const Dashboard = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [actionError, setActionError] = useState('');
+    const [savedIndicator, setSavedIndicator] = useState(false);
+    const savedTimerRef = useRef<number | null>(null);
 
     // Quick-add form state
     const [showQuickAdd, setShowQuickAdd] = useState(false);
@@ -60,10 +66,28 @@ const Dashboard = () => {
     }, [fetchDashboard]);
 
     useEffect(() => {
+        return () => {
+            if (savedTimerRef.current !== null) {
+                window.clearTimeout(savedTimerRef.current);
+            }
+        };
+    }, []);
+
+    useEffect(() => {
         if (showQuickAdd) {
             quickAddInputRef.current?.focus();
         }
     }, [showQuickAdd]);
+
+    const pulseSavedIndicator = () => {
+        if (savedTimerRef.current !== null) {
+            window.clearTimeout(savedTimerRef.current);
+        }
+        setSavedIndicator(true);
+        savedTimerRef.current = window.setTimeout(() => {
+            setSavedIndicator(false);
+        }, 1200);
+    };
 
     const handleQuickAdd = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -96,7 +120,6 @@ const Dashboard = () => {
         setActionError('');
         const previousLedger = ledger;
 
-        // Optimistic update for responsive tactile feedback
         const nextHabits = ledger.habits.map((item) => {
             if (item.habitId !== habitId) return item;
             const nextDone = !item.completedToday;
@@ -136,8 +159,8 @@ const Dashboard = () => {
             await api.post('/completions/toggle', { habitId, date: todayStr });
             const ledgerRes = await api.get<LedgerSummary>(`/analytics/ledger?today=${todayStr}`);
             setLedger(ledgerRes.data);
+            pulseSavedIndicator();
         } catch (err) {
-            // Roll back on failure
             setLedger(previousLedger);
             setActionError(extractApiError(err, 'Could not update completion. Changes were reverted.'));
         } finally {
@@ -172,80 +195,103 @@ const Dashboard = () => {
             />
 
             {/* Inline Quick-Add Form */}
-            {showQuickAdd && (
-                <Panel surface="card" padding="sm" className="border-ink">
-                    <form onSubmit={handleQuickAdd} className="flex flex-col gap-3">
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                            <label htmlFor="quick-add-habit-name" className="sr-only">
-                                Habit name
-                            </label>
-                            <input
-                                ref={quickAddInputRef}
-                                id="quick-add-habit-name"
-                                type="text"
-                                maxLength={80}
-                                value={newHabitName}
-                                onChange={(e) => {
-                                    setNewHabitName(e.target.value);
-                                    if (createError) setCreateError('');
-                                }}
-                                placeholder="e.g., Read 20 pages before bed"
-                                className="flex-1 rounded border-[1.5px] border-warm-border bg-page px-3.5 py-2 text-sm text-main placeholder:text-muted/70 focus:border-ink focus:outline-none focus:ring-2 focus:ring-ochre/25"
-                            />
-                            <div className="flex items-center gap-2 shrink-0">
-                                <Button type="submit" size="sm" loading={creating}>
-                                    {creating ? 'Adding…' : 'Add to ledger'}
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    size="sm"
-                                    disabled={creating}
-                                    onClick={() => {
-                                        setShowQuickAdd(false);
-                                        setCreateError('');
-                                    }}
-                                >
-                                    Cancel
-                                </Button>
-                            </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                            <div className="flex items-center gap-2">
-                                <span className="text-xs text-muted">Marker color:</span>
-                                <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Habit marker color">
-                                    {ACCENT_COLORS.map((swatch) => (
-                                        <button
-                                            key={swatch.value}
+            <AnimatePresence initial={false}>
+                {showQuickAdd && (
+                    <motion.div
+                        key="quick-add-form"
+                        variants={collapseVariants}
+                        initial="initial"
+                        animate="animate"
+                        exit="exit"
+                        className="overflow-hidden"
+                    >
+                        <Panel surface="card" padding="sm" className="border-ink">
+                            <form onSubmit={handleQuickAdd} className="flex flex-col gap-3">
+                                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                                    <label htmlFor="quick-add-habit-name" className="sr-only">
+                                        Habit name
+                                    </label>
+                                    <input
+                                        ref={quickAddInputRef}
+                                        id="quick-add-habit-name"
+                                        type="text"
+                                        maxLength={80}
+                                        value={newHabitName}
+                                        onChange={(e) => {
+                                            setNewHabitName(e.target.value);
+                                            if (createError) setCreateError('');
+                                        }}
+                                        placeholder="e.g., Read 20 pages before bed"
+                                        className="flex-1 rounded border-[1.5px] border-warm-border bg-page px-3.5 py-2 text-sm text-main placeholder:text-muted/70 transition-[border-color,box-shadow] duration-150 focus:border-ink focus:outline-none focus:ring-2 focus:ring-ochre/25"
+                                    />
+                                    <div className="flex items-center gap-2 shrink-0">
+                                        <Button type="submit" size="sm" loading={creating}>
+                                            {creating ? 'Adding…' : 'Add to ledger'}
+                                        </Button>
+                                        <Button
                                             type="button"
-                                            role="radio"
-                                            aria-checked={newHabitColor === swatch.value}
-                                            aria-label={swatch.name}
-                                            onClick={() => setNewHabitColor(swatch.value)}
-                                            className={clsx(
-                                                'h-5 w-5 rounded-full border-2 transition-transform cursor-pointer',
-                                                newHabitColor === swatch.value
-                                                    ? 'border-main scale-110'
-                                                    : 'border-transparent opacity-80 hover:opacity-100'
-                                            )}
-                                            style={{ backgroundColor: swatch.value }}
-                                        />
-                                    ))}
+                                            variant="secondary"
+                                            size="sm"
+                                            disabled={creating}
+                                            onClick={() => {
+                                                setShowQuickAdd(false);
+                                                setCreateError('');
+                                            }}
+                                        >
+                                            Cancel
+                                        </Button>
+                                    </div>
                                 </div>
-                            </div>
-                            {createError && (
-                                <p className="text-xs font-medium text-danger" role="alert">
-                                    {createError}
-                                </p>
-                            )}
-                        </div>
-                    </form>
-                </Panel>
-            )}
 
-            {error && <ErrorBanner message={error} onRetry={fetchDashboard} />}
-            {actionError && <ErrorBanner message={actionError} />}
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                    <div className="flex items-center gap-2">
+                                        <span className="text-xs text-muted">Marker color:</span>
+                                        <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Habit marker color">
+                                            {ACCENT_COLORS.map((swatch) => (
+                                                <button
+                                                    key={swatch.value}
+                                                    type="button"
+                                                    role="radio"
+                                                    aria-checked={newHabitColor === swatch.value}
+                                                    aria-label={swatch.name}
+                                                    onClick={() => setNewHabitColor(swatch.value)}
+                                                    className={clsx(
+                                                        'h-5 w-5 rounded-full border-2 transition-transform duration-150 cursor-pointer',
+                                                        newHabitColor === swatch.value
+                                                            ? 'border-main scale-110'
+                                                            : 'border-transparent opacity-80 hover:opacity-100'
+                                                    )}
+                                                    style={{ backgroundColor: swatch.value }}
+                                                />
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <AnimatePresence initial={false}>
+                                        {createError && (
+                                            <motion.p
+                                                key="create-error"
+                                                variants={alertVariants}
+                                                initial="initial"
+                                                animate="animate"
+                                                exit="exit"
+                                                className="text-xs font-medium text-danger"
+                                                role="alert"
+                                            >
+                                                {createError}
+                                            </motion.p>
+                                        )}
+                                    </AnimatePresence>
+                                </div>
+                            </form>
+                        </Panel>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
+            <AnimatePresence initial={false}>
+                {error && <ErrorBanner key="dash-err" message={error} onRetry={fetchDashboard} />}
+                {actionError && <ErrorBanner key="dash-action-err" message={actionError} />}
+            </AnimatePresence>
 
             {loading ? (
                 <LoadingState label="Loading today's ledger" />
@@ -255,41 +301,81 @@ const Dashboard = () => {
                     <section className="grid grid-cols-1 sm:grid-cols-3 gap-4" aria-label="Daily metrics">
                         <MetricCard
                             label="Completed today"
-                            value={`${completedTodayCount} / ${activeHabitsCount}`}
+                            value={
+                                <>
+                                    <AnimatedNumber value={completedTodayCount} /> /{' '}
+                                    <AnimatedNumber value={activeHabitsCount} />
+                                </>
+                            }
                             icon={CheckCircle2}
+                            progressRatio={activeHabitsCount > 0 ? completedTodayCount / activeHabitsCount : 0}
                         />
                         <MetricCard
                             label="Best active streak"
-                            value={`${bestStreak} ${bestStreak === 1 ? 'day' : 'days'}`}
+                            value={
+                                <>
+                                    <AnimatedNumber value={bestStreak} /> {bestStreak === 1 ? 'day' : 'days'}
+                                </>
+                            }
                             icon={Flame}
                             accent="ochre"
                         />
                         <MetricCard
                             label="7-day consistency"
-                            value={`${sevenDayRate}%`}
+                            value={<AnimatedNumber value={sevenDayRate} suffix="%" />}
                             icon={Activity}
+                            progressRatio={sevenDayRate / 100}
                         />
                     </section>
 
-                    {allDone && (
-                        <Panel
-                            surface="sidebar"
-                            padding="sm"
-                            className="border-ochre flex items-center justify-between gap-3"
-                        >
-                            <div className="flex items-center gap-2.5">
-                                <ShieldCheck className="h-[18px] w-[18px] text-ochre shrink-0" aria-hidden="true" />
-                                <span className="text-sm font-semibold text-main">All habits logged for today.</span>
-                            </div>
-                            <span className="font-mono text-xs text-ochre tabular-nums">100%</span>
-                        </Panel>
-                    )}
+                    <AnimatePresence initial={false}>
+                        {allDone && (
+                            <motion.div
+                                key="all-done-banner"
+                                variants={collapseVariants}
+                                initial="initial"
+                                animate="animate"
+                                exit="exit"
+                                className="overflow-hidden"
+                            >
+                                <Panel
+                                    surface="sidebar"
+                                    padding="sm"
+                                    className="border-ochre flex items-center justify-between gap-3"
+                                >
+                                    <div className="flex items-center gap-2.5">
+                                        <ShieldCheck className="h-[18px] w-[18px] text-ochre shrink-0" aria-hidden="true" />
+                                        <span className="text-sm font-semibold text-main">All habits logged for today.</span>
+                                    </div>
+                                    <span className="font-mono text-xs text-ochre tabular-nums">100%</span>
+                                </Panel>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
 
                     {/* Daily Habits Checklist */}
                     <section className="flex flex-col gap-3" aria-label="Habit checklist">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-3">
                             <h2 className="font-display text-xl font-semibold text-main">Daily habits</h2>
-                            <span className="font-mono text-xs text-muted uppercase">Last 7 days</span>
+                            <div className="flex items-center gap-3">
+                                <AnimatePresence>
+                                    {savedIndicator && (
+                                        <motion.span
+                                            key="saved-pill"
+                                            initial={{ opacity: 0, y: 2 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            exit={{ opacity: 0, y: -2 }}
+                                            transition={{ duration: 0.16, ease: 'easeOut' }}
+                                            className="inline-flex items-center gap-1 font-mono text-[11px] text-ochre uppercase"
+                                            aria-live="polite"
+                                        >
+                                            <Check className="h-3 w-3" aria-hidden="true" />
+                                            <span>Saved</span>
+                                        </motion.span>
+                                    )}
+                                </AnimatePresence>
+                                <span className="font-mono text-xs text-muted uppercase">Last 7 days</span>
+                            </div>
                         </div>
 
                         {habits.length === 0 ? (
@@ -305,88 +391,101 @@ const Dashboard = () => {
                             />
                         ) : (
                             <div className="flex flex-col gap-2.5">
-                                {habits.map((habit) => {
-                                    const summary = ledgerMap.get(habit.id);
-                                    const done = summary?.completedToday ?? false;
-                                    const streak = summary?.currentStreak ?? 0;
-                                    const last7 = summary?.last7Days ?? [];
-                                    const isToggling = Boolean(togglingIds[habit.id]);
+                                <AnimatePresence initial={false}>
+                                    {habits.map((habit) => {
+                                        const summary = ledgerMap.get(habit.id);
+                                        const done = summary?.completedToday ?? false;
+                                        const streak = summary?.currentStreak ?? 0;
+                                        const last7 = summary?.last7Days ?? [];
+                                        const isToggling = Boolean(togglingIds[habit.id]);
 
-                                    return (
-                                        <div
-                                            key={habit.id}
-                                            className={clsx(
-                                                'w-full rounded border-[1.5px] border-b-[3px] border-warm-border px-4 py-3.5 flex items-center justify-between gap-4 transition-colors duration-100',
-                                                done ? 'bg-sidebar' : 'bg-card hover:border-ink'
-                                            )}
-                                        >
-                                            <button
-                                                type="button"
-                                                role="checkbox"
-                                                aria-checked={done}
-                                                disabled={isToggling}
-                                                onClick={() => void handleToggleHabit(habit.id)}
-                                                className="flex-1 min-w-0 flex items-center gap-3.5 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ochre rounded-sm"
+                                        return (
+                                            <motion.div
+                                                key={habit.id}
+                                                variants={listRowVariants}
+                                                initial="initial"
+                                                animate="animate"
+                                                exit="exit"
+                                                className={clsx(
+                                                    'group w-full rounded border-[1.5px] border-b-[3px] px-4 py-3.5 flex items-center justify-between gap-4 transition-[background-color,border-color] duration-150 ease-out',
+                                                    done
+                                                        ? 'border-warm-border bg-sidebar hover:border-ink/60'
+                                                        : 'border-warm-border bg-card hover:border-ink hover:bg-subtle/35'
+                                                )}
                                             >
-                                                <span
-                                                    className={clsx(
-                                                        'flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border-[1.5px] border-ink transition-colors duration-100',
-                                                        done ? 'bg-ink text-on-ink' : 'bg-card text-transparent'
-                                                    )}
-                                                    aria-hidden="true"
+                                                <button
+                                                    type="button"
+                                                    role="checkbox"
+                                                    aria-checked={done}
+                                                    disabled={isToggling}
+                                                    onClick={() => void handleToggleHabit(habit.id)}
+                                                    className="flex-1 min-w-0 flex items-center gap-3.5 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ochre rounded-sm active:translate-y-[1px] transition-transform duration-100"
                                                 >
-                                                    {done && <Check className="h-4 w-4 stroke-[2.5]" />}
-                                                </span>
-
-                                                <div className="flex flex-col min-w-0">
                                                     <span
                                                         className={clsx(
-                                                            'text-base font-semibold truncate',
-                                                            done ? 'text-muted line-through' : 'text-main'
+                                                            'flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border-[1.5px] border-ink transition-colors duration-180 ease-out',
+                                                            done ? 'bg-ink text-on-ink' : 'bg-card text-transparent group-hover:bg-subtle/50'
                                                         )}
+                                                        aria-hidden="true"
                                                     >
-                                                        {habit.name}
+                                                        <CheckmarkDraw checked={done} className="h-4 w-4" />
                                                     </span>
-                                                    <span className="font-mono text-xs text-muted tabular-nums">
-                                                        {streak}d streak
-                                                    </span>
-                                                </div>
-                                            </button>
 
-                                            <div className="flex items-center gap-3 shrink-0">
-                                                {/* 7-day completion dots */}
-                                                <div
-                                                    className="hidden sm:flex items-center gap-1.5"
-                                                    aria-label={`Last 7 days for ${habit.name}`}
-                                                >
-                                                    {last7.map((day) => {
-                                                        const dayLabel = format(parseDateOnlyLocal(day.date), 'EEE, MMM d');
-                                                        return (
+                                                    <div className="flex flex-col min-w-0">
+                                                        <span className="truncate max-w-full">
                                                             <span
-                                                                key={day.date}
-                                                                title={`${dayLabel}: ${day.completed ? 'Completed' : 'Missed'}`}
-                                                                aria-label={`${dayLabel}: ${day.completed ? 'Completed' : 'Missed'}`}
+                                                                data-completed={done ? 'true' : 'false'}
                                                                 className={clsx(
-                                                                    'h-2.5 w-2.5 rounded-full',
-                                                                    day.completed ? 'bg-ochre' : 'bg-warm-border'
+                                                                    'habit-title-strike text-base font-semibold',
+                                                                    done ? 'text-muted' : 'text-main'
                                                                 )}
-                                                            />
-                                                        );
-                                                    })}
-                                                </div>
+                                                            >
+                                                                {habit.name}
+                                                            </span>
+                                                        </span>
+                                                        <span className="font-mono text-xs text-muted tabular-nums">
+                                                            <AnimatedNumber value={streak} />d streak
+                                                        </span>
+                                                    </div>
+                                                </button>
 
-                                                <Link
-                                                    to={`/habits/${habit.id}`}
-                                                    aria-label={`View analytics for ${habit.name}`}
-                                                    title="View analytics"
-                                                    className="flex h-7 w-7 items-center justify-center rounded border border-transparent text-muted hover:border-warm-border hover:bg-page hover:text-main transition-colors"
-                                                >
-                                                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                                                </Link>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
+                                                <div className="flex items-center gap-3 shrink-0">
+                                                    {/* 7-day completion dots */}
+                                                    <div
+                                                        className="hidden sm:flex items-center gap-1.5"
+                                                        aria-label={`Last 7 days for ${habit.name}`}
+                                                    >
+                                                        {last7.map((day) => {
+                                                            const dayLabel = format(parseDateOnlyLocal(day.date), 'EEE, MMM d');
+                                                            return (
+                                                                <span
+                                                                    key={day.date}
+                                                                    title={`${dayLabel}: ${day.completed ? 'Completed' : 'Missed'}`}
+                                                                    aria-label={`${dayLabel}: ${day.completed ? 'Completed' : 'Missed'}`}
+                                                                    className={clsx(
+                                                                        'h-2.5 w-2.5 rounded-full transition-[background-color,transform] duration-180 ease-out',
+                                                                        day.completed
+                                                                            ? 'bg-ochre scale-100'
+                                                                            : 'bg-warm-border scale-90'
+                                                                    )}
+                                                                />
+                                                            );
+                                                        })}
+                                                    </div>
+
+                                                    <Link
+                                                        to={`/habits/${habit.id}`}
+                                                        aria-label={`View analytics for ${habit.name}`}
+                                                        title="View analytics"
+                                                        className="flex h-7 w-7 items-center justify-center rounded border border-transparent text-muted opacity-70 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 hover:border-warm-border hover:bg-page hover:text-main transition-[opacity,background-color,border-color,color] duration-150"
+                                                    >
+                                                        <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                                                    </Link>
+                                                </div>
+                                            </motion.div>
+                                        );
+                                    })}
+                                </AnimatePresence>
                             </div>
                         )}
                     </section>

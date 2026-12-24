@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
+import { LayoutGroup, motion } from 'framer-motion';
 import { Calendar, HelpCircle } from 'lucide-react';
 import clsx from 'clsx';
 import api, { extractApiError } from '../lib/api';
+import { NAV_PILL_TRANSITION } from '../lib/motion';
 import type { CohortRetentionResponse, HabitCohort } from '../types';
 import { Panel } from './ui/Panel';
 import { ErrorBanner } from './ui/StateViews';
@@ -44,7 +46,7 @@ const Analytics11 = () => {
     if (loading) {
         return (
             <Panel surface="card" padding="lg">
-                <div className="h-32 rounded bg-sidebar animate-pulse" />
+                <div className="h-32 rounded bg-sidebar opacity-70" />
             </Panel>
         );
     }
@@ -65,67 +67,75 @@ const Analytics11 = () => {
 
                 {activeCohorts.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2">
-                        <div
-                            className="inline-flex rounded border-[1.5px] border-warm-border bg-sidebar p-1"
-                            role="group"
-                            aria-label="Cohort metric mode"
-                        >
-                            <button
-                                type="button"
-                                onClick={() => setViewMode('percent')}
-                                className={clsx(
-                                    'rounded-sm px-2.5 py-1 text-xs font-semibold cursor-pointer',
-                                    viewMode === 'percent'
-                                        ? 'border border-warm-border bg-card text-main'
-                                        : 'text-muted hover:text-main'
-                                )}
+                        <LayoutGroup id="cohort-metric-mode">
+                            <div
+                                className="inline-flex rounded border-[1.5px] border-warm-border bg-sidebar p-1"
+                                role="group"
+                                aria-label="Cohort metric mode"
                             >
-                                % Active
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setViewMode('count')}
-                                className={clsx(
-                                    'rounded-sm px-2.5 py-1 text-xs font-semibold cursor-pointer',
-                                    viewMode === 'count'
-                                        ? 'border border-warm-border bg-card text-main'
-                                        : 'text-muted hover:text-main'
-                                )}
-                            >
-                                # Habits
-                            </button>
-                        </div>
+                                {(['percent', 'count'] as const).map((mode) => {
+                                    const selected = viewMode === mode;
+                                    return (
+                                        <button
+                                            key={mode}
+                                            type="button"
+                                            onClick={() => setViewMode(mode)}
+                                            className={clsx(
+                                                'relative rounded-sm px-2.5 py-1 text-xs font-semibold transition-colors duration-150 cursor-pointer',
+                                                selected ? 'text-main' : 'text-muted hover:text-main'
+                                            )}
+                                        >
+                                            {selected && (
+                                                <motion.span
+                                                    layoutId="cohort-mode-pill"
+                                                    transition={NAV_PILL_TRANSITION}
+                                                    className="absolute inset-0 rounded-sm border border-warm-border bg-card"
+                                                    aria-hidden="true"
+                                                />
+                                            )}
+                                            <span className="relative z-10">
+                                                {mode === 'percent' ? '% Active' : '# Habits'}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </LayoutGroup>
 
-                        <div
-                            className="inline-flex rounded border-[1.5px] border-warm-border bg-sidebar p-1"
-                            role="group"
-                            aria-label="Cohort interval"
-                        >
-                            <button
-                                type="button"
-                                onClick={() => setInterval('monthly')}
-                                className={clsx(
-                                    'rounded-sm px-2.5 py-1 text-xs font-semibold cursor-pointer',
-                                    interval === 'monthly'
-                                        ? 'border border-warm-border bg-card text-main'
-                                        : 'text-muted hover:text-main'
-                                )}
+                        <LayoutGroup id="cohort-interval">
+                            <div
+                                className="inline-flex rounded border-[1.5px] border-warm-border bg-sidebar p-1"
+                                role="group"
+                                aria-label="Cohort interval"
                             >
-                                Monthly
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setInterval('weekly')}
-                                className={clsx(
-                                    'rounded-sm px-2.5 py-1 text-xs font-semibold cursor-pointer',
-                                    interval === 'weekly'
-                                        ? 'border border-warm-border bg-card text-main'
-                                        : 'text-muted hover:text-main'
-                                )}
-                            >
-                                Weekly
-                            </button>
-                        </div>
+                                {(['monthly', 'weekly'] as const).map((item) => {
+                                    const selected = interval === item;
+                                    return (
+                                        <button
+                                            key={item}
+                                            type="button"
+                                            onClick={() => setInterval(item)}
+                                            className={clsx(
+                                                'relative rounded-sm px-2.5 py-1 text-xs font-semibold transition-colors duration-150 cursor-pointer',
+                                                selected ? 'text-main' : 'text-muted hover:text-main'
+                                            )}
+                                        >
+                                            {selected && (
+                                                <motion.span
+                                                    layoutId="cohort-interval-pill"
+                                                    transition={NAV_PILL_TRANSITION}
+                                                    className="absolute inset-0 rounded-sm border border-warm-border bg-card"
+                                                    aria-hidden="true"
+                                                />
+                                            )}
+                                            <span className="relative z-10">
+                                                {item === 'monthly' ? 'Monthly' : 'Weekly'}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </LayoutGroup>
                     </div>
                 )}
             </div>
@@ -193,7 +203,7 @@ const Analytics11 = () => {
                                                 <td
                                                     key={colIndex}
                                                     className={clsx(
-                                                        'px-3 py-3 text-center font-mono text-xs tabular-nums',
+                                                        'px-3 py-3 text-center font-mono text-xs tabular-nums transition-colors duration-150',
                                                         getCellClasses(value)
                                                     )}
                                                 >
@@ -210,7 +220,9 @@ const Analytics11 = () => {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 text-xs text-muted">
                         <p className="inline-flex items-center gap-1.5">
                             <HelpCircle className="h-3.5 w-3.5 text-ochre shrink-0" aria-hidden="true" />
-                            <span>P0 is the period the habit was created; +1, +2… measure subsequent periods with at least one log.</span>
+                            <span>
+                                P0 is the period the habit was created; +1, +2… measure subsequent periods with at least one log.
+                            </span>
                         </p>
                     </div>
                 </>

@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
-import { Download, LogOut, CheckCircle2, AlertCircle } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Download, LogOut, CheckCircle2, AlertCircle, Moon, Sun } from 'lucide-react';
 import { format } from 'date-fns';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import api, { extractApiError } from '../lib/api';
 import { getUserInitials, toLocalDateString } from '../lib/dates';
+import { alertVariants, collapseVariants } from '../lib/motion';
 import type { UserDataExport } from '../types';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -85,23 +87,30 @@ const SettingsPage = () => {
         <div className="mx-auto max-w-[760px] flex flex-col gap-8">
             <PageHeader eyebrow="ACCOUNT & PREFERENCES" title="Settings" />
 
-            {status && (
-                <div
-                    role="status"
-                    className={
-                        status.type === 'success'
-                            ? 'rounded border-[1.5px] border-ok bg-ok-bg px-4 py-3 flex items-center gap-2.5 text-ok'
-                            : 'rounded border-[1.5px] border-danger bg-danger-bg px-4 py-3 flex items-center gap-2.5 text-danger-text'
-                    }
-                >
-                    {status.type === 'success' ? (
-                        <CheckCircle2 className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                    ) : (
-                        <AlertCircle className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                    )}
-                    <span className="text-sm font-medium">{status.text}</span>
-                </div>
-            )}
+            <AnimatePresence initial={false}>
+                {status && (
+                    <motion.div
+                        key="settings-status"
+                        role="status"
+                        variants={alertVariants}
+                        initial="initial"
+                        animate="animate"
+                        exit="exit"
+                        className={
+                            status.type === 'success'
+                                ? 'rounded border-[1.5px] border-ok bg-ok-bg px-4 py-3 flex items-center gap-2.5 text-ok'
+                                : 'rounded border-[1.5px] border-danger bg-danger-bg px-4 py-3 flex items-center gap-2.5 text-danger-text'
+                        }
+                    >
+                        {status.type === 'success' ? (
+                            <CheckCircle2 className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                        ) : (
+                            <AlertCircle className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                        )}
+                        <span className="text-sm font-medium">{status.text}</span>
+                    </motion.div>
+                )}
+            </AnimatePresence>
 
             {/* Profile Panel */}
             <Panel surface="card" padding="lg" className="flex flex-col gap-5">
@@ -137,6 +146,7 @@ const SettingsPage = () => {
                     <Button
                         variant="secondary"
                         size="sm"
+                        aria-expanded={isEditing}
                         onClick={() => {
                             setStatus(null);
                             setIsEditing((prev) => !prev);
@@ -146,46 +156,60 @@ const SettingsPage = () => {
                     </Button>
                 </div>
 
-                {isEditing && (
-                    <form onSubmit={handleSaveProfile} className="pt-4 border-t border-warm-border flex flex-col gap-4">
-                        <TextField
-                            label="Full name"
-                            type="text"
-                            required
-                            maxLength={80}
-                            value={fullName}
-                            onChange={(e) => setFullName(e.target.value)}
-                            placeholder="Your display name"
-                        />
-
-                        <TextField
-                            label="Avatar URL (optional)"
-                            type="url"
-                            value={avatarUrl}
-                            onChange={(e) => setAvatarUrl(e.target.value)}
-                            placeholder="https://example.com/avatar.jpg"
-                        />
-
-                        <div className="flex items-center justify-end gap-2.5">
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                disabled={savingProfile}
-                                onClick={() => {
-                                    setIsEditing(false);
-                                    setFullName(user?.fullName || '');
-                                    setAvatarUrl(user?.avatarUrl || '');
-                                }}
+                <AnimatePresence initial={false}>
+                    {isEditing && (
+                        <motion.div
+                            key="profile-edit-form"
+                            variants={collapseVariants}
+                            initial="initial"
+                            animate="animate"
+                            exit="exit"
+                            className="overflow-hidden"
+                        >
+                            <form
+                                onSubmit={handleSaveProfile}
+                                className="pt-4 border-t border-warm-border flex flex-col gap-4"
                             >
-                                Cancel
-                            </Button>
-                            <Button type="submit" size="sm" loading={savingProfile}>
-                                {savingProfile ? 'Saving…' : 'Save changes'}
-                            </Button>
-                        </div>
-                    </form>
-                )}
+                                <TextField
+                                    label="Full name"
+                                    type="text"
+                                    required
+                                    maxLength={80}
+                                    value={fullName}
+                                    onChange={(e) => setFullName(e.target.value)}
+                                    placeholder="Your display name"
+                                />
+
+                                <TextField
+                                    label="Avatar URL (optional)"
+                                    type="url"
+                                    value={avatarUrl}
+                                    onChange={(e) => setAvatarUrl(e.target.value)}
+                                    placeholder="https://example.com/avatar.jpg"
+                                />
+
+                                <div className="flex items-center justify-end gap-2.5">
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        size="sm"
+                                        disabled={savingProfile}
+                                        onClick={() => {
+                                            setIsEditing(false);
+                                            setFullName(user?.fullName || '');
+                                            setAvatarUrl(user?.avatarUrl || '');
+                                        }}
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button type="submit" size="sm" loading={savingProfile}>
+                                        {savingProfile ? 'Saving…' : 'Save changes'}
+                                    </Button>
+                                </div>
+                            </form>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
             </Panel>
 
             {/* Preferences & Data Panel */}
@@ -198,7 +222,23 @@ const SettingsPage = () => {
                         </p>
                     </div>
                     <Button variant="secondary" size="sm" onClick={toggleTheme} className="self-start sm:self-auto">
-                        {isDarkMode ? 'Dark Stone' : 'Warm Stone'}
+                        <AnimatePresence mode="wait" initial={false}>
+                            <motion.span
+                                key={isDarkMode ? 'dark-ico' : 'light-ico'}
+                                initial={{ opacity: 0, rotate: -20, scale: 0.85 }}
+                                animate={{ opacity: 1, rotate: 0, scale: 1 }}
+                                exit={{ opacity: 0, rotate: 20, scale: 0.85 }}
+                                transition={{ duration: 0.16, ease: 'easeOut' }}
+                                className="flex items-center"
+                            >
+                                {isDarkMode ? (
+                                    <Moon className="h-4 w-4" aria-hidden="true" />
+                                ) : (
+                                    <Sun className="h-4 w-4" aria-hidden="true" />
+                                )}
+                            </motion.span>
+                        </AnimatePresence>
+                        <span>{isDarkMode ? 'Dark Stone' : 'Warm Stone'}</span>
                     </Button>
                 </div>
 
@@ -216,7 +256,7 @@ const SettingsPage = () => {
                         onClick={() => void handleExportData()}
                         className="self-start sm:self-auto"
                     >
-                        <Download className="h-4 w-4" aria-hidden="true" />
+                        {!exporting && <Download className="h-4 w-4" aria-hidden="true" />}
                         <span>{exporting ? 'Exporting…' : 'Export JSON'}</span>
                     </Button>
                 </div>

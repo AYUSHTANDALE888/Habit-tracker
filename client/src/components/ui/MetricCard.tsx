@@ -1,16 +1,30 @@
+import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
+import { motion } from 'framer-motion';
 import clsx from 'clsx';
+import { MOTION_DURATION, MOTION_EASE } from '../../lib/motion';
 import { Panel } from './Panel';
 
 interface MetricCardProps {
     label: string;
-    value: string | number;
+    value: ReactNode;
     icon: LucideIcon;
     accent?: 'default' | 'ochre';
     hint?: string;
+    progressRatio?: number;
 }
 
-export const MetricCard = ({ label, value, icon: Icon, accent = 'default', hint }: MetricCardProps) => {
+export const MetricCard = ({
+    label,
+    value,
+    icon: Icon,
+    accent = 'default',
+    hint,
+    progressRatio,
+}: MetricCardProps) => {
+    const clampedProgress =
+        progressRatio === undefined ? undefined : Math.max(0, Math.min(1, progressRatio));
+
     return (
         <Panel surface="card" padding="md" className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
@@ -28,6 +42,19 @@ export const MetricCard = ({ label, value, icon: Icon, accent = 'default', hint 
             >
                 {value}
             </p>
+            {clampedProgress !== undefined && (
+                <div
+                    className="h-1 w-full rounded-full bg-subtle overflow-hidden mt-0.5"
+                    aria-hidden="true"
+                >
+                    <motion.div
+                        className="h-full origin-left bg-ochre rounded-full"
+                        initial={false}
+                        animate={{ scaleX: clampedProgress }}
+                        transition={{ duration: MOTION_DURATION.nav, ease: MOTION_EASE.inOutCalm }}
+                    />
+                </div>
+            )}
             {hint && <p className="text-xs text-muted">{hint}</p>}
         </Panel>
     );

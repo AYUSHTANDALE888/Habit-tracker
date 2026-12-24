@@ -1,24 +1,57 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, Flame, CheckCircle2, Trophy, TrendingUp } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { format, subDays, eachDayOfInterval } from 'date-fns';
 import clsx from 'clsx';
 import api, { extractApiError } from '../lib/api';
 import { toLocalDateString } from '../lib/dates';
+import { MOTION_DURATION } from '../lib/motion';
 import type { Habit, HabitStats } from '../types';
+import { AnimatedNumber } from '../components/ui/AnimatedNumber';
 import { MetricCard } from '../components/ui/MetricCard';
 import { Panel } from '../components/ui/Panel';
 import { EmptyState, ErrorBanner, LoadingState } from '../components/ui/StateViews';
 
+interface HabitTooltipPayloadItem {
+    value?: number;
+    payload?: {
+        fullLabel?: string;
+    };
+}
+
+const HabitChartTooltip = ({
+    active,
+    payload,
+}: {
+    active?: boolean;
+    payload?: HabitTooltipPayloadItem[];
+}) => {
+    if (!active || !payload || payload.length === 0) return null;
+    const item = payload[0];
+    const done = Number(item.value) === 1;
+
+    return (
+        <div className="rounded border-[1.5px] border-warm-border bg-card px-3 py-2 text-xs text-main transition-opacity duration-150">
+            <p className="font-mono text-[11px] text-muted">{item.payload?.fullLabel}</p>
+            <p className={clsx('font-mono font-bold mt-0.5', done ? 'text-ochre' : 'text-muted')}>
+                {done ? 'Completed' : 'Missed'}
+            </p>
+        </div>
+    );
+};
+
 const HabitAnalytics = () => {
     const { id } = useParams<{ id: string }>();
+    const prefersReducedMotion = useReducedMotion();
     const [habit, setHabit] = useState<Habit | null>(null);
     const [stats, setStats] = useState<HabitStats | null>(null);
     const [heatmapData, setHeatmapData] = useState<Record<string, number>>({});
     const [loading, setLoading] = useState(true);
     const [notFound, setNotFound] = useState(false);
     const [error, setError] = useState('');
+    const [inspectedDay, setInspectedDay] = useState<{ label: string; done: boolean } | null>(null);
 
     const todayStr = toLocalDateString(new Date());
 
@@ -57,7 +90,7 @@ const HabitAnalytics = () => {
             <div className="flex flex-col gap-6">
                 <Link
                     to="/habits"
-                    className="inline-flex items-center gap-2 text-xs font-semibold text-muted hover:text-main self-start"
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-muted hover:text-main transition-colors duration-150 self-start"
                 >
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                     <span>Back to habits</span>
@@ -72,7 +105,7 @@ const HabitAnalytics = () => {
             <div className="flex flex-col gap-6">
                 <Link
                     to="/habits"
-                    className="inline-flex items-center gap-2 text-xs font-semibold text-muted hover:text-main self-start"
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-muted hover:text-main transition-colors duration-150 self-start"
                 >
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                     <span>Back to habits</span>
@@ -83,7 +116,7 @@ const HabitAnalytics = () => {
                     action={
                         <Link
                             to="/habits"
-                            className="inline-flex items-center gap-2 rounded border-[1.5px] border-b-[3px] border-ink bg-ink px-4 py-2 text-xs font-semibold text-on-ink"
+                            className="inline-flex items-center gap-2 rounded border-[1.5px] border-b-[3px] border-ink bg-ink px-4 py-2 text-xs font-semibold text-on-ink transition-[background-color,transform] duration-150 active:translate-y-[1px]"
                         >
                             Return to habits
                         </Link>
@@ -98,7 +131,7 @@ const HabitAnalytics = () => {
             <div className="flex flex-col gap-6">
                 <Link
                     to="/habits"
-                    className="inline-flex items-center gap-2 text-xs font-semibold text-muted hover:text-main self-start"
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-muted hover:text-main transition-colors duration-150 self-start"
                 >
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                     <span>Back to habits</span>
@@ -120,6 +153,7 @@ const HabitAnalytics = () => {
         return {
             dateStr,
             label: format(date, 'MMM d'),
+            fullLabel: format(date, 'EEE, MMM d, yyyy'),
             completed,
         };
     });
@@ -136,7 +170,7 @@ const HabitAnalytics = () => {
             <header className="flex flex-col gap-3">
                 <Link
                     to="/habits"
-                    className="inline-flex items-center gap-2 text-xs font-semibold text-muted hover:text-main self-start transition-colors"
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-muted hover:text-main self-start transition-colors duration-150"
                 >
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                     <span>Back to habits</span>
@@ -163,24 +197,25 @@ const HabitAnalytics = () => {
             <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Habit metrics">
                 <MetricCard
                     label="Current streak"
-                    value={`${stats?.currentStreak ?? 0}d`}
+                    value={<AnimatedNumber value={stats?.currentStreak ?? 0} suffix="d" />}
                     icon={Flame}
                     accent="ochre"
                 />
                 <MetricCard
                     label="Longest streak"
-                    value={`${stats?.longestStreak ?? 0}d`}
+                    value={<AnimatedNumber value={stats?.longestStreak ?? 0} suffix="d" />}
                     icon={Trophy}
                 />
                 <MetricCard
                     label="Total completions"
-                    value={stats?.totalCompletions ?? 0}
+                    value={<AnimatedNumber value={stats?.totalCompletions ?? 0} />}
                     icon={CheckCircle2}
                 />
                 <MetricCard
                     label="Success rate"
-                    value={`${stats?.successRate ?? 0}%`}
+                    value={<AnimatedNumber value={stats?.successRate ?? 0} suffix="%" />}
                     icon={TrendingUp}
+                    progressRatio={(stats?.successRate ?? 0) / 100}
                 />
             </section>
 
@@ -218,16 +253,16 @@ const HabitAnalytics = () => {
                                 />
                                 <Tooltip
                                     cursor={{ fill: 'var(--bg-subtle)', opacity: 0.6 }}
-                                    contentStyle={{
-                                        backgroundColor: 'var(--bg-card)',
-                                        border: '1.5px solid var(--border-warm)',
-                                        borderRadius: '6px',
-                                        color: 'var(--text-main)',
-                                        fontSize: '12px',
-                                    }}
-                                    formatter={(val) => [Number(val) === 1 ? 'Completed' : 'Missed', 'Status']}
+                                    content={<HabitChartTooltip />}
                                 />
-                                <Bar dataKey="completed" radius={[3, 3, 0, 0]} maxBarSize={18}>
+                                <Bar
+                                    dataKey="completed"
+                                    radius={[3, 3, 0, 0]}
+                                    maxBarSize={18}
+                                    isAnimationActive={!prefersReducedMotion}
+                                    animationDuration={MOTION_DURATION.chartMs}
+                                    animationEasing="ease-out"
+                                >
                                     {trendData.map((entry) => (
                                         <Cell
                                             key={entry.dateStr}
@@ -244,8 +279,26 @@ const HabitAnalytics = () => {
             {/* 16-week Consistency Grid */}
             <Panel surface="card" padding="lg" className="flex flex-col gap-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <h2 className="font-display text-xl font-semibold text-main">16-week consistency grid</h2>
-                    <div className="flex items-center gap-3 font-mono text-xs text-muted">
+                    <div>
+                        <h2 className="font-display text-xl font-semibold text-main">16-week consistency grid</h2>
+                        <div className="min-h-[18px] mt-0.5">
+                            <AnimatePresence mode="wait" initial={false}>
+                                <motion.p
+                                    key={inspectedDay ? `${inspectedDay.label}-${inspectedDay.done}` : 'idle'}
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    exit={{ opacity: 0 }}
+                                    transition={{ duration: 0.12 }}
+                                    className="font-mono text-xs text-muted"
+                                >
+                                    {inspectedDay
+                                        ? `${inspectedDay.label}: ${inspectedDay.done ? 'Completed' : 'Missed'}`
+                                        : 'Hover or focus a day cell to inspect status.'}
+                                </motion.p>
+                            </AnimatePresence>
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-3 font-mono text-xs text-muted shrink-0">
                         <span className="inline-flex items-center gap-1.5">
                             <span className="h-3 w-3 rounded-sm bg-subtle border border-warm-border" aria-hidden="true" />
                             <span>Missed</span>
@@ -261,18 +314,20 @@ const HabitAnalytics = () => {
                     {last16WeeksDays.map((day) => {
                         const dateStr = format(day, 'yyyy-MM-dd');
                         const done = (heatmapData[dateStr] || 0) > 0;
-                        const label = `${format(day, 'MMM d, yyyy')}: ${done ? 'Completed' : 'Missed'}`;
+                        const shortDate = format(day, 'MMM d, yyyy');
+                        const label = `${shortDate}: ${done ? 'Completed' : 'Missed'}`;
 
                         return (
-                            <div
+                            <button
                                 key={dateStr}
+                                type="button"
+                                onMouseEnter={() => setInspectedDay({ label: shortDate, done })}
+                                onFocus={() => setInspectedDay({ label: shortDate, done })}
                                 title={label}
                                 aria-label={label}
                                 className={clsx(
-                                    'h-4 sm:h-5 rounded-sm border',
-                                    done
-                                        ? 'bg-ochre border-ochre'
-                                        : 'bg-subtle border-warm-border'
+                                    'h-4 sm:h-5 rounded-sm border transition-[background-color,border-color] duration-150 hover:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ochre cursor-default',
+                                    done ? 'bg-ochre border-ochre' : 'bg-subtle border-warm-border'
                                 )}
                             />
                         );

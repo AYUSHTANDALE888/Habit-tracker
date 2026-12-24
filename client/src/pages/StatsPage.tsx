@@ -1,11 +1,14 @@
 import { useState, useEffect, useCallback } from 'react';
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import { CheckCheck, Zap, CheckSquare } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { format, eachDayOfInterval, subDays } from 'date-fns';
 import clsx from 'clsx';
 import api, { extractApiError } from '../lib/api';
 import { parseDateOnlyLocal, toLocalDateString } from '../lib/dates';
+import { MOTION_DURATION, NAV_PILL_TRANSITION } from '../lib/motion';
 import type { AnalyticsOverview } from '../types';
+import { AnimatedNumber } from '../components/ui/AnimatedNumber';
 import { MetricCard } from '../components/ui/MetricCard';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
@@ -14,7 +17,36 @@ import Analytics11 from '../components/Analytics11';
 
 type RangeOption = 7 | 14 | 30;
 
+interface ChartTooltipPayloadItem {
+    value?: number;
+    payload?: {
+        fullLabel?: string;
+    };
+}
+
+const StatsTooltip = ({
+    active,
+    payload,
+}: {
+    active?: boolean;
+    payload?: ChartTooltipPayloadItem[];
+}) => {
+    if (!active || !payload || payload.length === 0) return null;
+    const item = payload[0];
+    const count = item.value ?? 0;
+
+    return (
+        <div className="rounded border-[1.5px] border-warm-border bg-card px-3 py-2 text-xs text-main transition-opacity duration-150">
+            <p className="font-mono text-[11px] text-muted">{item.payload?.fullLabel}</p>
+            <p className="font-mono font-bold text-main mt-0.5 tabular-nums">
+                {count} {count === 1 ? 'completion' : 'completions'}
+            </p>
+        </div>
+    );
+};
+
 const StatsPage = () => {
+    const prefersReducedMotion = useReducedMotion();
     const [stats, setStats] = useState<AnalyticsOverview | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -60,7 +92,6 @@ const StatsPage = () => {
         };
     });
 
-    // 16-week rolling calendar (112 days ending today)
     const sixteenWeeksDays = eachDayOfInterval({
         start: subDays(today, 111),
         end: today,
@@ -97,33 +128,46 @@ const StatsPage = () => {
                 eyebrow={`ANALYTICS · ${today.getFullYear()}`}
                 title="Statistics"
                 actions={
-                    <div
-                        className="inline-flex rounded border-[1.5px] border-warm-border bg-sidebar p-1"
-                        role="tablist"
-                        aria-label="Statistics time range"
-                    >
-                        {([7, 14, 30] as RangeOption[]).map((range) => (
-                            <button
-                                key={range}
-                                type="button"
-                                role="tab"
-                                aria-selected={timeRange === range}
-                                onClick={() => setTimeRange(range)}
-                                className={clsx(
-                                    'rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer',
-                                    timeRange === range
-                                        ? 'border border-warm-border bg-card text-main'
-                                        : 'text-muted hover:text-main'
-                                )}
-                            >
-                                {range} days
-                            </button>
-                        ))}
-                    </div>
+                    <LayoutGroup id="stats-range">
+                        <div
+                            className="inline-flex rounded border-[1.5px] border-warm-border bg-sidebar p-1"
+                            role="tablist"
+                            aria-label="Statistics time range"
+                        >
+                            {([7, 14, 30] as RangeOption[]).map((range) => {
+                                const selected = timeRange === range;
+                                return (
+                                    <button
+                                        key={range}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={selected}
+                                        onClick={() => setTimeRange(range)}
+                                        className={clsx(
+                                            'relative rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors duration-150 cursor-pointer',
+                                            selected ? 'text-main' : 'text-muted hover:text-main'
+                                        )}
+                                    >
+                                        {selected && (
+                                            <motion.span
+                                                layoutId="stats-range-pill"
+                                                transition={NAV_PILL_TRANSITION}
+                                                className="absolute inset-0 rounded-sm border border-warm-border bg-card"
+                                                aria-hidden="true"
+                                            />
+                                        )}
+                                        <span className="relative z-10">{range} days</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </LayoutGroup>
                 }
             />
 
-            {error && <ErrorBanner message={error} onRetry={fetchStats} />}
+            <AnimatePresence initial={false}>
+                {error && <ErrorBanner key="stats-err" message={error} onRetry={fetchStats} />}
+            </AnimatePresence>
 
             {loading ? (
                 <LoadingState label="Loading statistics" />
@@ -133,20 +177,21 @@ const StatsPage = () => {
                     <section className="grid grid-cols-1 sm:grid-cols-3 gap-4" aria-label="Overview metrics">
                         <MetricCard
                             label={`Completions (${timeRange}d)`}
-                            value={rangeCompletions}
+                            value={<AnimatedNumber value={rangeCompletions} />}
                             icon={CheckCheck}
                             hint={`Month total: ${stats.totalCompletions}`}
                         />
                         <MetricCard
                             label={`Consistency (${timeRange}d)`}
-                            value={`${rangeConsistency}%`}
+                            value={<AnimatedNumber value={rangeConsistency} suffix="%" />}
                             icon={Zap}
                             accent="ochre"
                             hint={`Month score: ${stats.focusScore}%`}
+                            progressRatio={rangeConsistency / 100}
                         />
                         <MetricCard
                             label="Active habits"
-                            value={stats.activeHabits}
+                            value={<AnimatedNumber value={stats.activeHabits} />}
                             icon={CheckSquare}
                         />
                     </section>
@@ -160,7 +205,9 @@ const StatsPage = () => {
 
                         {!hasActivityInRange ? (
                             <div className="py-12 px-4 text-center rounded border border-dashed border-warm-border bg-sidebar">
-                                <p className="text-sm font-semibold text-main">No completions recorded in the last {timeRange} days</p>
+                                <p className="text-sm font-semibold text-main">
+                                    No completions recorded in the last {timeRange} days
+                                </p>
                                 <p className="text-xs text-muted mt-1">
                                     Log habits on your Dashboard or Habit Board to see daily completion trends here.
                                 </p>
@@ -184,19 +231,16 @@ const StatsPage = () => {
                                         />
                                         <Tooltip
                                             cursor={{ fill: 'var(--bg-subtle)', opacity: 0.6 }}
-                                            contentStyle={{
-                                                backgroundColor: 'var(--bg-card)',
-                                                border: '1.5px solid var(--border-warm)',
-                                                borderRadius: '6px',
-                                                color: 'var(--text-main)',
-                                                fontSize: '12px',
-                                            }}
-                                            labelFormatter={(_, payload) =>
-                                                payload?.[0]?.payload?.fullLabel || ''
-                                            }
-                                            formatter={(value) => [`${value ?? 0}`, 'Completions']}
+                                            content={<StatsTooltip />}
                                         />
-                                        <Bar dataKey="count" radius={[3, 3, 0, 0]} maxBarSize={36}>
+                                        <Bar
+                                            dataKey="count"
+                                            radius={[3, 3, 0, 0]}
+                                            maxBarSize={36}
+                                            isAnimationActive={!prefersReducedMotion}
+                                            animationDuration={MOTION_DURATION.chartMs}
+                                            animationEasing="ease-out"
+                                        >
                                             {chartData.map((entry) => {
                                                 const isFullDay = activeHabits > 0 && entry.count >= activeHabits;
                                                 return (
@@ -218,11 +262,22 @@ const StatsPage = () => {
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div>
                                 <h2 className="font-display text-xl font-semibold text-main">16-week consistency grid</h2>
-                                <p className="font-mono text-xs text-muted mt-0.5 tabular-nums">
-                                    {inspectedDay
-                                        ? `${inspectedDay.label}: ${inspectedDay.count} ${inspectedDay.count === 1 ? 'completion' : 'completions'}`
-                                        : 'Hover or focus a day cell to inspect its completion count.'}
-                                </p>
+                                <div className="min-h-[18px] mt-0.5">
+                                    <AnimatePresence mode="wait" initial={false}>
+                                        <motion.p
+                                            key={inspectedDay ? `${inspectedDay.label}-${inspectedDay.count}` : 'idle'}
+                                            initial={{ opacity: 0 }}
+                                            animate={{ opacity: 1 }}
+                                            exit={{ opacity: 0 }}
+                                            transition={{ duration: 0.12 }}
+                                            className="font-mono text-xs text-muted tabular-nums"
+                                        >
+                                            {inspectedDay
+                                                ? `${inspectedDay.label}: ${inspectedDay.count} ${inspectedDay.count === 1 ? 'completion' : 'completions'}`
+                                                : 'Hover or focus a day cell to inspect its completion count.'}
+                                        </motion.p>
+                                    </AnimatePresence>
+                                </div>
                             </div>
                             <div className="flex items-center gap-2 font-mono text-xs text-muted shrink-0">
                                 <span>0</span>
@@ -250,7 +305,7 @@ const StatsPage = () => {
                                         title={`${label}: ${count} completions (${tone.levelLabel})`}
                                         aria-label={`${label}: ${count} completions (${tone.levelLabel})`}
                                         className={clsx(
-                                            'h-5 rounded-sm border flex items-center justify-center font-mono text-[10px] leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ochre cursor-default',
+                                            'h-5 rounded-sm border flex items-center justify-center font-mono text-[10px] leading-none transition-[background-color,border-color,transform] duration-150 hover:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ochre cursor-default',
                                             tone.className
                                         )}
                                     >
