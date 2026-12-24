@@ -14,7 +14,7 @@ export const LoadingState = ({ label = 'Loading ledger…' }: { label?: string }
                 {[0, 1, 2].map((i) => (
                     <div
                         key={i}
-                        className="h-24 rounded-md border-[1.5px] border-border-token bg-sidebar opacity-75"
+                        className="h-24 rounded-md border-[1.5px] border-border-token bg-card opacity-75"
                     />
                 ))}
             </div>
@@ -45,10 +45,10 @@ export const EmptyState = ({
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
         >
-            <Panel surface="sidebar" padding="lg" className="flex flex-col items-start gap-3">
+            <Panel surface="card" padding="lg" className="flex flex-col items-start gap-3">
                 <div className="space-y-1">
                     <h2 className="font-display text-lg font-semibold text-main">{title}</h2>
-                    <p className="text-sm text-muted max-w-md">{description}</p>
+                    <p className="text-sm text-secondary max-w-md">{description}</p>
                 </div>
                 {action && <div className="pt-1">{action}</div>}
             </Panel>
@@ -128,7 +128,7 @@ export const ConfirmDialog = ({
                     initial="initial"
                     animate="animate"
                     exit="exit"
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/55 p-4"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
                     onClick={() => !loading && onCancel()}
                 >
                     <motion.div
@@ -149,7 +149,7 @@ export const ConfirmDialog = ({
                                 <h2 id="confirm-dialog-title" className="font-display text-xl font-semibold text-main">
                                     {title}
                                 </h2>
-                                <p id="confirm-dialog-desc" className="text-sm text-muted">
+                                <p id="confirm-dialog-desc" className="text-sm text-secondary">
                                     {description}
                                 </p>
                             </div>

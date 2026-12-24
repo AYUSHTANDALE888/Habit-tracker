@@ -19,10 +19,10 @@ import { EmptyState, ErrorBanner, LoadingState } from '../components/ui/StateVie
 
 const ACCENT_COLORS = [
     { name: 'Muted Teal', value: '#388186' },
-    { name: 'Charcoal', value: '#2E2B2B' },
+    { name: 'Charcoal', value: '#292929' },
     { name: 'Soft Mint', value: '#A5E9E1' },
-    { name: 'Deep Teal', value: '#2E6D72' },
-    { name: 'Slate', value: '#5E5858' },
+    { name: 'Deep Teal', value: '#2D6B70' },
+    { name: 'Graphite', value: '#595959' },
 ];
 
 const Dashboard = () => {
@@ -226,7 +226,7 @@ const Dashboard = () => {
                                             if (createError) setCreateError('');
                                         }}
                                         placeholder="e.g., Read 20 pages before bed"
-                                        className="flex-1 rounded border-[1.5px] border-border-token bg-page px-3.5 py-2 text-sm text-main placeholder:text-muted/70 transition-[border-color,box-shadow,background-color] duration-150 focus:border-accent focus:bg-card focus:outline-none focus:ring-2 focus:ring-mint-surface/60"
+                                        className="flex-1 rounded border-[1.5px] border-border-token bg-page px-3.5 py-2 text-sm text-main placeholder:text-muted transition-[border-color,box-shadow,background-color] duration-150 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
                                     />
                                     <div className="flex items-center gap-2 shrink-0">
                                         <Button type="submit" size="sm" loading={creating}>
@@ -249,7 +249,7 @@ const Dashboard = () => {
 
                                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                                     <div className="flex items-center gap-2">
-                                        <span className="text-xs text-muted">Marker color:</span>
+                                        <span className="text-xs text-secondary">Marker color:</span>
                                         <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Habit marker color">
                                             {ACCENT_COLORS.map((swatch) => (
                                                 <button
@@ -312,7 +312,6 @@ const Dashboard = () => {
                                 </>
                             }
                             icon={CheckCircle2}
-                            accent="teal"
                             progressRatio={activeHabitsCount > 0 ? completedTodayCount / activeHabitsCount : 0}
                         />
                         <MetricCard
@@ -323,14 +322,12 @@ const Dashboard = () => {
                                 </>
                             }
                             icon={Flame}
-                            accent="teal"
+                            accent="mint"
                         />
                         <MetricCard
                             label="7-day consistency"
                             value={<AnimatedNumber value={sevenDayRate} suffix="%" />}
                             icon={Activity}
-                            accent="mint"
-                            progressRatio={sevenDayRate / 100}
                         />
                     </section>
 
@@ -345,15 +342,15 @@ const Dashboard = () => {
                                 className="overflow-hidden"
                             >
                                 <Panel
-                                    surface="mint"
+                                    surface="card"
                                     padding="sm"
-                                    className="border-accent flex items-center justify-between gap-3"
+                                    className="border-mint-surface/50 flex items-center justify-between gap-3"
                                 >
                                     <div className="flex items-center gap-2.5">
-                                        <ShieldCheck className="h-[18px] w-[18px] text-accent-text shrink-0" aria-hidden="true" />
+                                        <ShieldCheck className="h-[18px] w-[18px] text-mint-text shrink-0" aria-hidden="true" />
                                         <span className="text-sm font-semibold text-main">All habits logged for today.</span>
                                     </div>
-                                    <span className="font-mono text-xs font-bold text-accent-text tabular-nums">100%</span>
+                                    <span className="font-mono text-xs font-bold text-mint-text tabular-nums">100%</span>
                                 </Panel>
                             </motion.div>
                         )}
@@ -372,7 +369,7 @@ const Dashboard = () => {
                                             animate={{ opacity: 1, y: 0 }}
                                             exit={{ opacity: 0, y: -2 }}
                                             transition={{ duration: 0.16, ease: 'easeOut' }}
-                                            className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-accent-text uppercase"
+                                            className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-mint-text uppercase"
                                             aria-live="polite"
                                         >
                                             <Check className="h-3 w-3" aria-hidden="true" />
@@ -380,7 +377,7 @@ const Dashboard = () => {
                                         </motion.span>
                                     )}
                                 </AnimatePresence>
-                                <span className="font-mono text-xs text-muted uppercase">Last 7 days</span>
+                                <span className="font-mono text-[11px] text-muted uppercase tracking-wider">Last 7 days</span>
                             </div>
                         </div>
 
@@ -415,8 +412,8 @@ const Dashboard = () => {
                                                 className={clsx(
                                                     'group w-full rounded border-[1.5px] border-b-[3px] px-4 py-3.5 flex items-center justify-between gap-4 transition-[background-color,border-color] duration-150 ease-out',
                                                     done
-                                                        ? 'border-accent/55 bg-mint-soft hover:border-accent'
-                                                        : 'border-border-token bg-card hover:border-accent hover:bg-mint-soft/25'
+                                                        ? 'border-border-token bg-subtle hover:border-secondary/40'
+                                                        : 'border-border-token bg-card hover:border-accent/70 hover:bg-elevated/40'
                                                 )}
                                             >
                                                 <button
@@ -431,21 +428,21 @@ const Dashboard = () => {
                                                         className={clsx(
                                                             'flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border-[1.5px] transition-colors duration-180 ease-out',
                                                             done
-                                                                ? 'border-accent bg-mint-surface text-on-mint'
-                                                                : 'border-border-token bg-page text-transparent group-hover:border-accent group-hover:bg-mint-soft/60'
+                                                                ? 'border-mint-surface bg-mint-surface text-on-mint'
+                                                                : 'border-muted bg-page text-transparent group-hover:border-accent'
                                                         )}
                                                         aria-hidden="true"
                                                     >
                                                         <CheckmarkDraw checked={done} className="h-4 w-4" />
                                                     </span>
 
-                                                    <div className="flex flex-col min-w-0">
+                                                    <div className="flex flex-col gap-0.5 min-w-0">
                                                         <span className="truncate max-w-full">
                                                             <span
                                                                 data-completed={done ? 'true' : 'false'}
                                                                 className={clsx(
                                                                     'habit-title-strike text-base font-semibold',
-                                                                    done ? 'text-muted' : 'text-main'
+                                                                    done ? 'text-secondary' : 'text-main'
                                                                 )}
                                                             >
                                                                 {habit.name}
@@ -473,7 +470,7 @@ const Dashboard = () => {
                                                                     className={clsx(
                                                                         'h-2.5 w-2.5 rounded-full transition-[background-color,transform] duration-180 ease-out',
                                                                         day.completed
-                                                                            ? 'bg-accent scale-100'
+                                                                            ? 'bg-mint-surface scale-100'
                                                                             : 'bg-border-token scale-90'
                                                                     )}
                                                                 />
@@ -485,7 +482,7 @@ const Dashboard = () => {
                                                         to={`/habits/${habit.id}`}
                                                         aria-label={`View analytics for ${habit.name}`}
                                                         title="View analytics"
-                                                        className="flex h-7 w-7 items-center justify-center rounded border border-transparent text-muted opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 hover:border-accent/50 hover:bg-card hover:text-accent-text transition-[opacity,background-color,border-color,color] duration-150"
+                                                        className="flex h-7 w-7 items-center justify-center rounded border border-transparent text-muted opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 hover:border-border-token hover:bg-page hover:text-main transition-[opacity,background-color,border-color,color] duration-150"
                                                     >
                                                         <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                                                     </Link>

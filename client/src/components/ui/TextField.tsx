@@ -18,7 +18,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
 
         return (
             <div className="flex flex-col gap-1.5">
-                <label htmlFor={inputId} className="text-xs font-medium text-main">
+                <label htmlFor={inputId} className="text-xs font-medium text-secondary">
                     {label}
                 </label>
                 <div className="relative flex items-center">
@@ -32,8 +32,8 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
                         id={inputId}
                         aria-invalid={error ? 'true' : undefined}
                         className={clsx(
-                            'w-full rounded border-[1.5px] bg-page py-2.5 text-sm text-main placeholder:text-muted/70 transition-[border-color,box-shadow,background-color] duration-150 ease-out focus:border-accent focus:bg-card focus:outline-none focus:ring-2 focus:ring-mint-surface/60',
-                            error ? 'border-danger' : 'border-border-token hover:border-accent/60',
+                            'w-full rounded border-[1.5px] bg-page py-2.5 text-sm text-main placeholder:text-muted transition-[border-color,box-shadow,background-color] duration-150 ease-out focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25',
+                            error ? 'border-danger' : 'border-border-token hover:border-muted',
                             leadingIcon ? 'pl-10' : 'pl-3.5',
                             trailingAction ? 'pr-11' : 'pr-3.5',
                             className
