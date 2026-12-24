@@ -10,6 +10,7 @@ import Dashboard from './pages/Dashboard';
 import HabitsPage from './pages/HabitsPage';
 import StatsPage from './pages/StatsPage';
 import SettingsPage from './pages/SettingsPage';
+import ProfilePage from './pages/ProfilePage';
 import HabitAnalytics from './pages/HabitAnalytics';
 import WorkforcePage from './pages/WorkforcePage';
 
@@ -78,6 +79,7 @@ function App() {
                                 <Route path="stats" element={<StatsPage />} />
                                 <Route path="board" element={<WorkforcePage />} />
                                 <Route path="settings" element={<SettingsPage />} />
+                                <Route path="profile" element={<ProfilePage />} />
                             </Route>
 
                             <Route path="*" element={<Navigate to="/" replace />} />

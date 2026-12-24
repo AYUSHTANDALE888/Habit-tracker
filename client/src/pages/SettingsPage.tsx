@@ -1,59 +1,24 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Download, LogOut, CheckCircle2, AlertCircle, Moon, Sun } from 'lucide-react';
-import { format } from 'date-fns';
+import { Download, LogOut, CheckCircle2, AlertCircle, Moon, Sun, ArrowUpRight } from 'lucide-react';
 import clsx from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import api, { extractApiError } from '../lib/api';
-import { getUserInitials, toLocalDateString } from '../lib/dates';
-import { alertVariants, collapseVariants } from '../lib/motion';
+import { toLocalDateString } from '../lib/dates';
+import { alertVariants } from '../lib/motion';
 import type { UserDataExport } from '../types';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
-import { TextField } from '../components/ui/TextField';
 
 const SettingsPage = () => {
-    const { user, logout, updateProfile } = useAuth();
+    const { logout } = useAuth();
     const { isDarkMode, toggleTheme } = useTheme();
 
-    const [isEditing, setIsEditing] = useState(false);
-    const [fullName, setFullName] = useState(user?.fullName || '');
-    const [avatarUrl, setAvatarUrl] = useState(user?.avatarUrl || '');
-    const [savingProfile, setSavingProfile] = useState(false);
     const [exporting, setExporting] = useState(false);
     const [status, setStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-
-    useEffect(() => {
-        setFullName(user?.fullName || '');
-        setAvatarUrl(user?.avatarUrl || '');
-    }, [user?.fullName, user?.avatarUrl]);
-
-    const handleSaveProfile = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setStatus(null);
-
-        const trimmedName = fullName.trim();
-        if (!trimmedName) {
-            setStatus({ type: 'error', text: 'Full name cannot be empty.' });
-            return;
-        }
-
-        try {
-            setSavingProfile(true);
-            await updateProfile({
-                fullName: trimmedName,
-                avatarUrl: avatarUrl.trim(),
-            });
-            setIsEditing(false);
-            setStatus({ type: 'success', text: 'Profile updated.' });
-        } catch (err) {
-            setStatus({ type: 'error', text: extractApiError(err, 'Unable to update profile.') });
-        } finally {
-            setSavingProfile(false);
-        }
-    };
 
     const handleExportData = async () => {
         setStatus(null);
@@ -80,13 +45,22 @@ const SettingsPage = () => {
         }
     };
 
-    const initials = getUserInitials(user?.fullName, user?.email);
-    const displayName = user?.fullName?.trim() || user?.email || 'Account';
-    const memberSince = user?.createdAt ? format(new Date(user.createdAt), 'MMM yyyy') : null;
-
     return (
         <div className="mx-auto max-w-[760px] flex flex-col gap-8">
-            <PageHeader eyebrow="ACCOUNT & PREFERENCES" title="Settings" />
+            <PageHeader
+                eyebrow="PREFERENCES"
+                title="Settings"
+                subtitle="Configure how HabitFlow looks and manage your browser session."
+                actions={
+                    <Link
+                        to="/profile"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent-text hover:underline"
+                    >
+                        <span>Go to My Profile</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                }
+            />
 
             <AnimatePresence initial={false}>
                 {status && (
@@ -112,106 +86,6 @@ const SettingsPage = () => {
                     </motion.div>
                 )}
             </AnimatePresence>
-
-            {/* Profile Panel */}
-            <Panel surface="card" padding="lg" className="flex flex-col gap-5">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="flex items-center gap-3.5 min-w-0">
-                        {user?.avatarUrl ? (
-                            <img
-                                src={user.avatarUrl}
-                                alt={displayName}
-                                className="h-12 w-12 shrink-0 rounded border-[1.5px] border-border-token object-cover"
-                            />
-                        ) : (
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded border-[1.5px] border-border-token bg-subtle font-mono text-sm font-bold text-main">
-                                {initials}
-                            </div>
-                        )}
-                        <div className="flex flex-col min-w-0">
-                            <h2 className="font-display text-xl font-semibold text-main truncate">
-                                {displayName}
-                            </h2>
-                            <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-muted">
-                                <span className="truncate">{user?.email}</span>
-                                {memberSince && (
-                                    <>
-                                        <span aria-hidden="true">·</span>
-                                        <span>Member since {memberSince}</span>
-                                    </>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-
-                    <Button
-                        variant="secondary"
-                        size="sm"
-                        aria-expanded={isEditing}
-                        onClick={() => {
-                            setStatus(null);
-                            setIsEditing((prev) => !prev);
-                        }}
-                    >
-                        {isEditing ? 'Close' : 'Edit profile'}
-                    </Button>
-                </div>
-
-                <AnimatePresence initial={false}>
-                    {isEditing && (
-                        <motion.div
-                            key="profile-edit-form"
-                            variants={collapseVariants}
-                            initial="initial"
-                            animate="animate"
-                            exit="exit"
-                            className="overflow-hidden"
-                        >
-                            <form
-                                onSubmit={handleSaveProfile}
-                                className="pt-4 border-t border-border-token flex flex-col gap-4"
-                            >
-                                <TextField
-                                    label="Full name"
-                                    type="text"
-                                    required
-                                    maxLength={80}
-                                    value={fullName}
-                                    onChange={(e) => setFullName(e.target.value)}
-                                    placeholder="Your display name"
-                                />
-
-                                <TextField
-                                    label="Avatar URL (optional)"
-                                    type="url"
-                                    value={avatarUrl}
-                                    onChange={(e) => setAvatarUrl(e.target.value)}
-                                    placeholder="https://example.com/avatar.jpg"
-                                />
-
-                                <div className="flex items-center justify-end gap-2.5">
-                                    <Button
-                                        type="button"
-                                        variant="secondary"
-                                        size="sm"
-                                        disabled={savingProfile}
-                                        onClick={() => {
-                                            setIsEditing(false);
-                                            setFullName(user?.fullName || '');
-                                            setAvatarUrl(user?.avatarUrl || '');
-                                        }}
-                                    >
-                                        Cancel
-                                    </Button>
-                                    <Button type="submit" size="sm" loading={savingProfile}>
-                                        {savingProfile ? 'Saving…' : 'Save changes'}
-                                    </Button>
-                                </div>
-                            </form>
-                        </motion.div>
-                    )}
-                </AnimatePresence>
-            </Panel>
 
             {/* Appearance & Data Panel */}
             <Panel surface="card" padding="none" className="divide-y divide-border-token">
@@ -262,7 +136,7 @@ const SettingsPage = () => {
                     <div className="flex flex-col gap-0.5">
                         <h2 className="text-base font-semibold text-main">Export ledger data</h2>
                         <p className="text-sm text-secondary">
-                            Download a JSON copy of your profile, habits, and completion history.
+                            Download a JSON copy of your habits and completion history.
                         </p>
                     </div>
                     <Button

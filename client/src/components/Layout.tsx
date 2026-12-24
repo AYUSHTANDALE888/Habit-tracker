@@ -12,6 +12,7 @@ import {
     Sun,
     Menu,
     X,
+    ChevronRight,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useAuth } from '../context/AuthContext';
@@ -51,6 +52,7 @@ const Layout = () => {
         return location.pathname === href || location.pathname.startsWith(`${href}/`);
     };
 
+    const isProfileActive = location.pathname === '/profile';
     const displayName = user?.fullName?.trim() || user?.email || 'Account';
     const planLabel = user?.subscriptionTier === 'premium' ? 'Premium plan' : 'Free plan';
     const initials = getUserInitials(user?.fullName, user?.email);
@@ -108,8 +110,8 @@ const Layout = () => {
                     </LayoutGroup>
                 </div>
 
-                {/* Desktop Footer: Theme + User + Logout */}
-                <div className="flex flex-col gap-3 p-4 border-t-[1.5px] border-border-token">
+                {/* Desktop Footer: Theme + Profile Link + Separate Logout */}
+                <div className="flex flex-col gap-2.5 p-3.5 border-t-[1.5px] border-border-token">
                     <button
                         type="button"
                         onClick={toggleTheme}
@@ -138,30 +140,56 @@ const Layout = () => {
                         <span className="font-mono text-[11px] text-muted uppercase">{isDarkMode ? 'Dark' : 'Light'}</span>
                     </button>
 
-                    <div className="flex items-center justify-between gap-2.5 rounded border border-border-token/80 bg-subtle/50 px-2.5 py-2">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                            {user?.avatarUrl ? (
-                                <img
-                                    src={user.avatarUrl}
-                                    alt={displayName}
-                                    className="h-8 w-8 shrink-0 rounded border border-border-token object-cover"
-                                />
-                            ) : (
-                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-border-token bg-card font-mono text-xs font-bold text-main">
-                                    {initials}
-                                </div>
+                    <div className="flex items-center gap-1.5">
+                        <Link
+                            to="/profile"
+                            aria-current={isProfileActive ? 'page' : undefined}
+                            aria-label={`View profile for ${displayName}`}
+                            className={clsx(
+                                'group relative flex flex-1 items-center justify-between gap-2 min-w-0 rounded border px-2.5 py-2 transition-[background-color,border-color,transform] duration-150 active:translate-y-[1px] active:duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
+                                isProfileActive
+                                    ? 'border-border-token bg-card'
+                                    : 'border-border-token/80 bg-subtle/50 hover:border-border-token hover:bg-subtle'
                             )}
-                            <div className="min-w-0">
-                                <p className="text-xs font-semibold text-main truncate">{displayName}</p>
-                                <p className="font-mono text-[11px] text-muted truncate">{planLabel}</p>
+                        >
+                            {isProfileActive && (
+                                <span
+                                    className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-accent"
+                                    aria-hidden="true"
+                                />
+                            )}
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                {user?.avatarUrl ? (
+                                    <img
+                                        src={user.avatarUrl}
+                                        alt={displayName}
+                                        className="h-8 w-8 shrink-0 rounded border border-border-token object-cover"
+                                    />
+                                ) : (
+                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-border-token bg-card font-mono text-xs font-bold text-main">
+                                        {initials}
+                                    </div>
+                                )}
+                                <div className="min-w-0">
+                                    <p className="text-xs font-semibold text-main truncate">{displayName}</p>
+                                    <p className="font-mono text-[11px] text-muted truncate">{planLabel}</p>
+                                </div>
                             </div>
-                        </div>
+                            <ChevronRight
+                                className={clsx(
+                                    'h-3.5 w-3.5 shrink-0 transition-[transform,color] duration-150 group-hover:translate-x-0.5',
+                                    isProfileActive ? 'text-accent-text' : 'text-muted group-hover:text-main'
+                                )}
+                                aria-hidden="true"
+                            />
+                        </Link>
+
                         <button
                             type="button"
                             onClick={() => void logout()}
                             aria-label="Sign out"
                             title="Sign out"
-                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-transparent text-muted hover:border-border-token hover:bg-card hover:text-main transition-[background-color,border-color,color,transform] duration-150 active:translate-y-[1px] active:duration-100 cursor-pointer"
+                            className="flex h-10 w-9 shrink-0 items-center justify-center rounded border border-transparent text-muted hover:border-border-token hover:bg-card hover:text-main transition-[background-color,border-color,color,transform] duration-150 active:translate-y-[1px] active:duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
                         >
                             <LogOut className="h-4 w-4" aria-hidden="true" />
                         </button>
@@ -245,23 +273,44 @@ const Layout = () => {
                                     })}
                                 </nav>
 
-                                <div className="pt-2.5 border-t border-border-token flex items-center justify-between gap-3">
-                                    <div className="flex items-center gap-2.5 min-w-0">
-                                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-border-token bg-card font-mono text-xs font-bold text-main">
-                                            {initials}
+                                <div className="pt-2.5 border-t border-border-token flex items-center justify-between gap-2">
+                                    <Link
+                                        to="/profile"
+                                        onClick={() => setOpenForPath(null)}
+                                        aria-current={isProfileActive ? 'page' : undefined}
+                                        className={clsx(
+                                            'flex flex-1 items-center justify-between gap-2 min-w-0 rounded border px-2.5 py-2 transition-colors duration-150',
+                                            isProfileActive
+                                                ? 'border-border-token bg-card'
+                                                : 'border-transparent hover:bg-subtle'
+                                        )}
+                                    >
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            {user?.avatarUrl ? (
+                                                <img
+                                                    src={user.avatarUrl}
+                                                    alt={displayName}
+                                                    className="h-8 w-8 shrink-0 rounded border border-border-token object-cover"
+                                                />
+                                            ) : (
+                                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-border-token bg-card font-mono text-xs font-bold text-main">
+                                                    {initials}
+                                                </div>
+                                            )}
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-semibold text-main truncate">{displayName}</p>
+                                                <p className="font-mono text-[11px] text-muted truncate">{planLabel}</p>
+                                            </div>
                                         </div>
-                                        <div className="min-w-0">
-                                            <p className="text-xs font-semibold text-main truncate">{displayName}</p>
-                                            <p className="font-mono text-[11px] text-muted truncate">{planLabel}</p>
-                                        </div>
-                                    </div>
+                                        <ChevronRight className="h-4 w-4 text-muted shrink-0" aria-hidden="true" />
+                                    </Link>
                                     <button
                                         type="button"
                                         onClick={() => {
                                             setOpenForPath(null);
                                             void logout();
                                         }}
-                                        className="inline-flex items-center gap-1.5 rounded border-[1.5px] border-danger bg-danger-bg px-3 py-1.5 text-xs font-semibold text-danger-text transition-transform duration-100 active:translate-y-[1px] cursor-pointer"
+                                        className="inline-flex items-center gap-1.5 rounded border-[1.5px] border-danger bg-danger-bg px-3 py-2 text-xs font-semibold text-danger-text transition-transform duration-100 active:translate-y-[1px] shrink-0 cursor-pointer"
                                     >
                                         <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                                         <span>Sign out</span>
