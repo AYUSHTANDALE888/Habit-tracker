@@ -7,7 +7,7 @@ export const BrandMark = ({ size = 'md' }: { size?: 'sm' | 'md' }) => {
     return (
         <div className="flex items-center gap-2.5">
             <span
-                className={`flex ${boxSize} items-center justify-center rounded border-[1.5px] border-ink bg-ink text-on-ink shrink-0`}
+                className={`flex ${boxSize} items-center justify-center rounded border-[1.5px] border-accent bg-accent text-on-accent shrink-0`}
                 aria-hidden="true"
             >
                 <Check className={`${iconSize} stroke-[2.5]`} />

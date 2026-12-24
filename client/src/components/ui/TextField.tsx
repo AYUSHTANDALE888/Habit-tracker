@@ -32,8 +32,8 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(
                         id={inputId}
                         aria-invalid={error ? 'true' : undefined}
                         className={clsx(
-                            'w-full rounded border-[1.5px] bg-card py-2.5 text-sm text-main placeholder:text-muted/70 transition-[border-color,box-shadow,background-color] duration-150 ease-out focus:border-ink focus:outline-none focus:ring-2 focus:ring-ochre/25',
-                            error ? 'border-danger' : 'border-warm-border hover:border-muted',
+                            'w-full rounded border-[1.5px] bg-page py-2.5 text-sm text-main placeholder:text-muted/70 transition-[border-color,box-shadow,background-color] duration-150 ease-out focus:border-accent focus:bg-card focus:outline-none focus:ring-2 focus:ring-mint-surface/60',
+                            error ? 'border-danger' : 'border-border-token hover:border-accent/60',
                             leadingIcon ? 'pl-10' : 'pl-3.5',
                             trailingAction ? 'pr-11' : 'pr-3.5',
                             className

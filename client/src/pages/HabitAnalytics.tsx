@@ -33,9 +33,9 @@ const HabitChartTooltip = ({
     const done = Number(item.value) === 1;
 
     return (
-        <div className="rounded border-[1.5px] border-warm-border bg-card px-3 py-2 text-xs text-main transition-opacity duration-150">
+        <div className="rounded border-[1.5px] border-border-token bg-card px-3 py-2 text-xs text-main transition-opacity duration-150">
             <p className="font-mono text-[11px] text-muted">{item.payload?.fullLabel}</p>
-            <p className={clsx('font-mono font-bold mt-0.5', done ? 'text-ochre' : 'text-muted')}>
+            <p className={clsx('font-mono font-bold mt-0.5', done ? 'text-accent-text' : 'text-muted')}>
                 {done ? 'Completed' : 'Missed'}
             </p>
         </div>
@@ -90,7 +90,7 @@ const HabitAnalytics = () => {
             <div className="flex flex-col gap-6">
                 <Link
                     to="/habits"
-                    className="inline-flex items-center gap-2 text-xs font-semibold text-muted hover:text-main transition-colors duration-150 self-start"
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-accent-text hover:underline transition-colors duration-150 self-start"
                 >
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                     <span>Back to habits</span>
@@ -105,7 +105,7 @@ const HabitAnalytics = () => {
             <div className="flex flex-col gap-6">
                 <Link
                     to="/habits"
-                    className="inline-flex items-center gap-2 text-xs font-semibold text-muted hover:text-main transition-colors duration-150 self-start"
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-accent-text hover:underline transition-colors duration-150 self-start"
                 >
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                     <span>Back to habits</span>
@@ -116,7 +116,7 @@ const HabitAnalytics = () => {
                     action={
                         <Link
                             to="/habits"
-                            className="inline-flex items-center gap-2 rounded border-[1.5px] border-b-[3px] border-ink bg-ink px-4 py-2 text-xs font-semibold text-on-ink transition-[background-color,transform] duration-150 active:translate-y-[1px]"
+                            className="inline-flex items-center gap-2 rounded border-[1.5px] border-b-[3px] border-accent bg-accent px-4 py-2 text-xs font-semibold text-on-accent transition-[background-color,transform] duration-150 active:translate-y-[1px]"
                         >
                             Return to habits
                         </Link>
@@ -131,7 +131,7 @@ const HabitAnalytics = () => {
             <div className="flex flex-col gap-6">
                 <Link
                     to="/habits"
-                    className="inline-flex items-center gap-2 text-xs font-semibold text-muted hover:text-main transition-colors duration-150 self-start"
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-accent-text hover:underline transition-colors duration-150 self-start"
                 >
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                     <span>Back to habits</span>
@@ -170,20 +170,20 @@ const HabitAnalytics = () => {
             <header className="flex flex-col gap-3">
                 <Link
                     to="/habits"
-                    className="inline-flex items-center gap-2 text-xs font-semibold text-muted hover:text-main self-start transition-colors duration-150"
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-accent-text hover:underline self-start transition-colors duration-150"
                 >
                     <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                     <span>Back to habits</span>
                 </Link>
 
                 <div className="flex flex-col gap-1">
-                    <span className="font-mono text-xs text-ochre uppercase tracking-wider">
+                    <span className="font-mono text-xs text-accent-text uppercase tracking-wider">
                         HABIT ANALYTICS · SINCE {format(new Date(habit.createdAt), 'MMM d, yyyy').toUpperCase()}
                     </span>
                     <div className="flex items-center gap-3">
                         <span
-                            className="h-3.5 w-3.5 rounded-full border border-warm-border shrink-0"
-                            style={{ backgroundColor: habit.color || '#9B4500' }}
+                            className="h-3.5 w-3.5 rounded-full border border-border-token shrink-0"
+                            style={{ backgroundColor: habit.color || '#388186' }}
                             aria-hidden="true"
                         />
                         <h1 className="font-display text-[28px] leading-[34px] sm:text-[36px] sm:leading-[42px] font-bold tracking-[-0.02em] text-main">
@@ -199,7 +199,7 @@ const HabitAnalytics = () => {
                     label="Current streak"
                     value={<AnimatedNumber value={stats?.currentStreak ?? 0} suffix="d" />}
                     icon={Flame}
-                    accent="ochre"
+                    accent="teal"
                 />
                 <MetricCard
                     label="Longest streak"
@@ -210,11 +210,13 @@ const HabitAnalytics = () => {
                     label="Total completions"
                     value={<AnimatedNumber value={stats?.totalCompletions ?? 0} />}
                     icon={CheckCircle2}
+                    accent="mint"
                 />
                 <MetricCard
                     label="Success rate"
                     value={<AnimatedNumber value={stats?.successRate ?? 0} suffix="%" />}
                     icon={TrendingUp}
+                    accent="teal"
                     progressRatio={(stats?.successRate ?? 0) / 100}
                 />
             </section>
@@ -227,7 +229,7 @@ const HabitAnalytics = () => {
                 </div>
 
                 {!hasAnyCompletions ? (
-                    <div className="py-10 text-center border border-dashed border-warm-border rounded bg-sidebar">
+                    <div className="py-10 text-center border border-dashed border-border-token rounded bg-sidebar">
                         <p className="text-sm font-medium text-main">No completions logged yet</p>
                         <p className="text-xs text-muted mt-1">
                             Log this habit on the Dashboard or Habit Board to populate its 30-day history.
@@ -241,18 +243,18 @@ const HabitAnalytics = () => {
                                     dataKey="label"
                                     interval={4}
                                     tickLine={false}
-                                    axisLine={{ stroke: 'var(--border-warm)' }}
-                                    tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'Space Mono' }}
+                                    axisLine={{ stroke: 'var(--border-color)' }}
+                                    tick={{ fill: 'var(--text-main)', fontSize: 11, fontFamily: 'Space Mono' }}
                                 />
                                 <YAxis
                                     domain={[0, 1]}
                                     ticks={[0, 1]}
                                     tickLine={false}
                                     axisLine={false}
-                                    tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'Space Mono' }}
+                                    tick={{ fill: 'var(--text-main)', fontSize: 11, fontFamily: 'Space Mono' }}
                                 />
                                 <Tooltip
-                                    cursor={{ fill: 'var(--bg-subtle)', opacity: 0.6 }}
+                                    cursor={{ fill: 'var(--accent-mint-soft)', opacity: 0.7 }}
                                     content={<HabitChartTooltip />}
                                 />
                                 <Bar
@@ -266,7 +268,7 @@ const HabitAnalytics = () => {
                                     {trendData.map((entry) => (
                                         <Cell
                                             key={entry.dateStr}
-                                            fill={entry.completed ? 'var(--accent-ochre)' : 'var(--border-warm)'}
+                                            fill={entry.completed ? 'var(--accent-teal)' : 'var(--border-color)'}
                                         />
                                     ))}
                                 </Bar>
@@ -300,11 +302,11 @@ const HabitAnalytics = () => {
                     </div>
                     <div className="flex items-center gap-3 font-mono text-xs text-muted shrink-0">
                         <span className="inline-flex items-center gap-1.5">
-                            <span className="h-3 w-3 rounded-sm bg-subtle border border-warm-border" aria-hidden="true" />
+                            <span className="h-3 w-3 rounded-sm bg-subtle border border-border-token" aria-hidden="true" />
                             <span>Missed</span>
                         </span>
                         <span className="inline-flex items-center gap-1.5">
-                            <span className="h-3 w-3 rounded-sm bg-ochre" aria-hidden="true" />
+                            <span className="h-3 w-3 rounded-sm bg-mint-surface border border-accent" aria-hidden="true" />
                             <span>Completed</span>
                         </span>
                     </div>
@@ -326,8 +328,10 @@ const HabitAnalytics = () => {
                                 title={label}
                                 aria-label={label}
                                 className={clsx(
-                                    'h-4 sm:h-5 rounded-sm border transition-[background-color,border-color] duration-150 hover:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ochre cursor-default',
-                                    done ? 'bg-ochre border-ochre' : 'bg-subtle border-warm-border'
+                                    'h-4 sm:h-5 rounded-sm border transition-[background-color,border-color] duration-150 hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-default',
+                                    done
+                                        ? 'bg-mint-surface border-accent'
+                                        : 'bg-subtle border-border-token'
                                 )}
                             />
                         );

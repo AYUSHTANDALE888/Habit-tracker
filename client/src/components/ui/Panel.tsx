@@ -2,7 +2,7 @@ import type { HTMLAttributes, ReactNode } from 'react';
 import clsx from 'clsx';
 
 interface PanelProps extends HTMLAttributes<HTMLDivElement> {
-    surface?: 'card' | 'subtle' | 'sidebar';
+    surface?: 'card' | 'subtle' | 'sidebar' | 'mint';
     padding?: 'none' | 'sm' | 'md' | 'lg';
     children: ReactNode;
 }
@@ -11,6 +11,7 @@ const surfaceClasses = {
     card: 'bg-card',
     subtle: 'bg-subtle',
     sidebar: 'bg-sidebar',
+    mint: 'bg-mint-soft',
 };
 
 const paddingClasses = {
@@ -30,7 +31,7 @@ export const Panel = ({
     return (
         <div
             className={clsx(
-                'rounded-md border-[1.5px] border-warm-border',
+                'rounded-md border-[1.5px] border-border-token',
                 surfaceClasses[surface],
                 paddingClasses[padding],
                 className

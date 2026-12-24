@@ -15,8 +15,8 @@ import WorkforcePage from './pages/WorkforcePage';
 
 const SessionSplash = () => (
     <div className="flex min-h-screen items-center justify-center bg-page px-6">
-        <div className="flex items-center gap-3 rounded-md border-[1.5px] border-warm-border bg-card px-5 py-3.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-ochre" aria-hidden="true" />
+        <div className="flex items-center gap-3 rounded-md border-[1.5px] border-border-token bg-card px-5 py-3.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-accent" aria-hidden="true" />
             <span className="font-mono text-xs text-muted uppercase tracking-wider">Checking session…</span>
         </div>
     </div>
