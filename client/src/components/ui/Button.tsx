@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import clsx from 'clsx';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+export type ButtonVariant = 'primary' | 'secondary' | 'charcoal' | 'danger' | 'ghost';
 export type ButtonSize = 'sm' | 'md';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -15,9 +15,11 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<ButtonVariant, string> = {
     primary:
-        'border-[1.5px] border-b-[3px] border-ink bg-ink text-on-ink hover:bg-ink-hover active:translate-y-[1px] active:border-b-[1.5px]',
+        'border-[1.5px] border-b-[3px] border-accent bg-accent text-on-accent hover:bg-accent-hover hover:border-accent-hover active:translate-y-[1px] active:border-b-[1.5px]',
     secondary:
-        'border-[1.5px] border-b-[3px] border-warm-border bg-sidebar text-main hover:border-ink hover:bg-subtle active:translate-y-[1px] active:border-b-[1.5px]',
+        'border-[1.5px] border-b-[3px] border-border-token bg-card text-main hover:border-accent hover:bg-mint-soft/70 active:translate-y-[1px] active:border-b-[1.5px]',
+    charcoal:
+        'border-[1.5px] border-b-[3px] border-dark-action bg-dark-action text-on-dark-action hover:opacity-90 active:translate-y-[1px] active:border-b-[1.5px]',
     danger:
         'border-[1.5px] border-b-[3px] border-danger bg-danger-bg text-danger-text hover:opacity-95 active:translate-y-[1px] active:border-b-[1.5px]',
     ghost:
@@ -40,7 +42,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
                 disabled={isDisabled}
                 aria-busy={loading || undefined}
                 className={clsx(
-                    'inline-flex items-center justify-center gap-2 rounded font-semibold whitespace-nowrap transition-[background-color,border-color,color,transform,opacity] duration-150 ease-out active:duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ochre focus-visible:ring-offset-2 focus-visible:ring-offset-page disabled:opacity-50 disabled:pointer-events-none disabled:active:translate-y-0 cursor-pointer',
+                    'inline-flex items-center justify-center gap-2 rounded font-semibold whitespace-nowrap transition-[background-color,border-color,color,transform,opacity] duration-150 ease-out active:duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-page disabled:opacity-50 disabled:pointer-events-none disabled:active:translate-y-0 cursor-pointer',
                     variantClasses[variant],
                     sizeClasses[size],
                     className

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Download, LogOut, CheckCircle2, AlertCircle, Moon, Sun } from 'lucide-react';
 import { format } from 'date-fns';
+import clsx from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import api, { extractApiError } from '../lib/api';
@@ -98,12 +99,12 @@ const SettingsPage = () => {
                         exit="exit"
                         className={
                             status.type === 'success'
-                                ? 'rounded border-[1.5px] border-ok bg-ok-bg px-4 py-3 flex items-center gap-2.5 text-ok'
+                                ? 'rounded border-[1.5px] border-accent bg-mint-soft px-4 py-3 flex items-center gap-2.5 text-main'
                                 : 'rounded border-[1.5px] border-danger bg-danger-bg px-4 py-3 flex items-center gap-2.5 text-danger-text'
                         }
                     >
                         {status.type === 'success' ? (
-                            <CheckCircle2 className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                            <CheckCircle2 className="h-[18px] w-[18px] text-accent-text shrink-0" aria-hidden="true" />
                         ) : (
                             <AlertCircle className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
                         )}
@@ -120,10 +121,10 @@ const SettingsPage = () => {
                             <img
                                 src={user.avatarUrl}
                                 alt={displayName}
-                                className="h-12 w-12 shrink-0 rounded border-[1.5px] border-warm-border object-cover"
+                                className="h-12 w-12 shrink-0 rounded border-[1.5px] border-border-token object-cover"
                             />
                         ) : (
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded border-[1.5px] border-warm-border bg-sidebar font-mono text-sm text-main">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded border-[1.5px] border-accent/40 bg-mint-soft font-mono text-sm font-bold text-main">
                                 {initials}
                             </div>
                         )}
@@ -168,7 +169,7 @@ const SettingsPage = () => {
                         >
                             <form
                                 onSubmit={handleSaveProfile}
-                                className="pt-4 border-t border-warm-border flex flex-col gap-4"
+                                className="pt-4 border-t border-border-token flex flex-col gap-4"
                             >
                                 <TextField
                                     label="Full name"
@@ -212,34 +213,45 @@ const SettingsPage = () => {
                 </AnimatePresence>
             </Panel>
 
-            {/* Preferences & Data Panel */}
-            <Panel surface="card" padding="none" className="divide-y divide-warm-border">
+            {/* Appearance & Data Panel */}
+            <Panel surface="card" padding="none" className="divide-y divide-border-token">
                 <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex flex-col gap-0.5">
                         <h2 className="text-base font-semibold text-main">Appearance</h2>
                         <p className="text-sm text-muted">
-                            Switch between Warm Stone and Dark Stone surfaces. Stored on this browser.
+                            Choose between Warm White and Charcoal surfaces. Stored on this browser.
                         </p>
                     </div>
-                    <Button variant="secondary" size="sm" onClick={toggleTheme} className="self-start sm:self-auto">
-                        <AnimatePresence mode="wait" initial={false}>
-                            <motion.span
-                                key={isDarkMode ? 'dark-ico' : 'light-ico'}
-                                initial={{ opacity: 0, rotate: -20, scale: 0.85 }}
-                                animate={{ opacity: 1, rotate: 0, scale: 1 }}
-                                exit={{ opacity: 0, rotate: 20, scale: 0.85 }}
-                                transition={{ duration: 0.16, ease: 'easeOut' }}
-                                className="flex items-center"
-                            >
-                                {isDarkMode ? (
-                                    <Moon className="h-4 w-4" aria-hidden="true" />
-                                ) : (
-                                    <Sun className="h-4 w-4" aria-hidden="true" />
-                                )}
-                            </motion.span>
-                        </AnimatePresence>
-                        <span>{isDarkMode ? 'Dark Stone' : 'Warm Stone'}</span>
-                    </Button>
+                    <div className="inline-flex rounded border-[1.5px] border-border-token bg-sidebar p-1 self-start sm:self-auto" role="group" aria-label="Theme selection">
+                        <button
+                            type="button"
+                            aria-pressed={!isDarkMode}
+                            onClick={() => isDarkMode && toggleTheme()}
+                            className={clsx(
+                                'inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors duration-150 cursor-pointer',
+                                !isDarkMode
+                                    ? 'border border-accent bg-mint-soft text-main'
+                                    : 'text-muted hover:text-main'
+                            )}
+                        >
+                            <Sun className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
+                            <span>Warm White</span>
+                        </button>
+                        <button
+                            type="button"
+                            aria-pressed={isDarkMode}
+                            onClick={() => !isDarkMode && toggleTheme()}
+                            className={clsx(
+                                'inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors duration-150 cursor-pointer',
+                                isDarkMode
+                                    ? 'border border-accent bg-mint-soft text-main'
+                                    : 'text-muted hover:text-main'
+                            )}
+                        >
+                            <Moon className="h-3.5 w-3.5 text-accent-text" aria-hidden="true" />
+                            <span>Charcoal</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -256,7 +268,7 @@ const SettingsPage = () => {
                         onClick={() => void handleExportData()}
                         className="self-start sm:self-auto"
                     >
-                        {!exporting && <Download className="h-4 w-4" aria-hidden="true" />}
+                        {!exporting && <Download className="h-4 w-4 text-accent-text" aria-hidden="true" />}
                         <span>{exporting ? 'Exporting…' : 'Export JSON'}</span>
                     </Button>
                 </div>

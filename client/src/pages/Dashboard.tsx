@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, Flame, Activity, Plus, ShieldCheck, ArrowUpRight, Check } from 'lucide-react';
 import { format } from 'date-fns';
 import clsx from 'clsx';
+import { useAuth } from '../context/AuthContext';
 import api, { extractApiError } from '../lib/api';
 import { formatHeaderDateLabel, parseDateOnlyLocal, toLocalDateString } from '../lib/dates';
 import { alertVariants, collapseVariants, listRowVariants } from '../lib/motion';
@@ -17,14 +18,15 @@ import { Panel } from '../components/ui/Panel';
 import { EmptyState, ErrorBanner, LoadingState } from '../components/ui/StateViews';
 
 const ACCENT_COLORS = [
-    { name: 'Ochre', value: '#9B4500' },
-    { name: 'Ink', value: '#181612' },
-    { name: 'Moss', value: '#166534' },
-    { name: 'Stone', value: '#7C766E' },
-    { name: 'Umber', value: '#682C00' },
+    { name: 'Muted Teal', value: '#388186' },
+    { name: 'Charcoal', value: '#2E2B2B' },
+    { name: 'Soft Mint', value: '#A5E9E1' },
+    { name: 'Deep Teal', value: '#2E6D72' },
+    { name: 'Slate', value: '#5E5858' },
 ];
 
 const Dashboard = () => {
+    const { user } = useAuth();
     const [habits, setHabits] = useState<Habit[]>([]);
     const [ledger, setLedger] = useState<LedgerSummary | null>(null);
     const [loading, setLoading] = useState(true);
@@ -44,6 +46,7 @@ const Dashboard = () => {
 
     const today = new Date();
     const todayStr = toLocalDateString(today);
+    const firstName = user?.fullName?.trim().split(/\s+/)[0] || user?.email || 'there';
 
     const fetchDashboard = useCallback(async () => {
         try {
@@ -180,6 +183,7 @@ const Dashboard = () => {
             <PageHeader
                 eyebrow={formatHeaderDateLabel(today)}
                 title="Today’s ledger"
+                subtitle={`Welcome back, ${firstName}.`}
                 actions={
                     <Button
                         onClick={() => {
@@ -205,7 +209,7 @@ const Dashboard = () => {
                         exit="exit"
                         className="overflow-hidden"
                     >
-                        <Panel surface="card" padding="sm" className="border-ink">
+                        <Panel surface="card" padding="sm" className="border-accent">
                             <form onSubmit={handleQuickAdd} className="flex flex-col gap-3">
                                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                                     <label htmlFor="quick-add-habit-name" className="sr-only">
@@ -222,7 +226,7 @@ const Dashboard = () => {
                                             if (createError) setCreateError('');
                                         }}
                                         placeholder="e.g., Read 20 pages before bed"
-                                        className="flex-1 rounded border-[1.5px] border-warm-border bg-page px-3.5 py-2 text-sm text-main placeholder:text-muted/70 transition-[border-color,box-shadow] duration-150 focus:border-ink focus:outline-none focus:ring-2 focus:ring-ochre/25"
+                                        className="flex-1 rounded border-[1.5px] border-border-token bg-page px-3.5 py-2 text-sm text-main placeholder:text-muted/70 transition-[border-color,box-shadow,background-color] duration-150 focus:border-accent focus:bg-card focus:outline-none focus:ring-2 focus:ring-mint-surface/60"
                                     />
                                     <div className="flex items-center gap-2 shrink-0">
                                         <Button type="submit" size="sm" loading={creating}>
@@ -259,7 +263,7 @@ const Dashboard = () => {
                                                         'h-5 w-5 rounded-full border-2 transition-transform duration-150 cursor-pointer',
                                                         newHabitColor === swatch.value
                                                             ? 'border-main scale-110'
-                                                            : 'border-transparent opacity-80 hover:opacity-100'
+                                                            : 'border-border-token opacity-85 hover:opacity-100'
                                                     )}
                                                     style={{ backgroundColor: swatch.value }}
                                                 />
@@ -308,6 +312,7 @@ const Dashboard = () => {
                                 </>
                             }
                             icon={CheckCircle2}
+                            accent="teal"
                             progressRatio={activeHabitsCount > 0 ? completedTodayCount / activeHabitsCount : 0}
                         />
                         <MetricCard
@@ -318,12 +323,13 @@ const Dashboard = () => {
                                 </>
                             }
                             icon={Flame}
-                            accent="ochre"
+                            accent="teal"
                         />
                         <MetricCard
                             label="7-day consistency"
                             value={<AnimatedNumber value={sevenDayRate} suffix="%" />}
                             icon={Activity}
+                            accent="mint"
                             progressRatio={sevenDayRate / 100}
                         />
                     </section>
@@ -339,15 +345,15 @@ const Dashboard = () => {
                                 className="overflow-hidden"
                             >
                                 <Panel
-                                    surface="sidebar"
+                                    surface="mint"
                                     padding="sm"
-                                    className="border-ochre flex items-center justify-between gap-3"
+                                    className="border-accent flex items-center justify-between gap-3"
                                 >
                                     <div className="flex items-center gap-2.5">
-                                        <ShieldCheck className="h-[18px] w-[18px] text-ochre shrink-0" aria-hidden="true" />
+                                        <ShieldCheck className="h-[18px] w-[18px] text-accent-text shrink-0" aria-hidden="true" />
                                         <span className="text-sm font-semibold text-main">All habits logged for today.</span>
                                     </div>
-                                    <span className="font-mono text-xs text-ochre tabular-nums">100%</span>
+                                    <span className="font-mono text-xs font-bold text-accent-text tabular-nums">100%</span>
                                 </Panel>
                             </motion.div>
                         )}
@@ -366,7 +372,7 @@ const Dashboard = () => {
                                             animate={{ opacity: 1, y: 0 }}
                                             exit={{ opacity: 0, y: -2 }}
                                             transition={{ duration: 0.16, ease: 'easeOut' }}
-                                            className="inline-flex items-center gap-1 font-mono text-[11px] text-ochre uppercase"
+                                            className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-accent-text uppercase"
                                             aria-live="polite"
                                         >
                                             <Check className="h-3 w-3" aria-hidden="true" />
@@ -409,8 +415,8 @@ const Dashboard = () => {
                                                 className={clsx(
                                                     'group w-full rounded border-[1.5px] border-b-[3px] px-4 py-3.5 flex items-center justify-between gap-4 transition-[background-color,border-color] duration-150 ease-out',
                                                     done
-                                                        ? 'border-warm-border bg-sidebar hover:border-ink/60'
-                                                        : 'border-warm-border bg-card hover:border-ink hover:bg-subtle/35'
+                                                        ? 'border-accent/55 bg-mint-soft hover:border-accent'
+                                                        : 'border-border-token bg-card hover:border-accent hover:bg-mint-soft/25'
                                                 )}
                                             >
                                                 <button
@@ -419,12 +425,14 @@ const Dashboard = () => {
                                                     aria-checked={done}
                                                     disabled={isToggling}
                                                     onClick={() => void handleToggleHabit(habit.id)}
-                                                    className="flex-1 min-w-0 flex items-center gap-3.5 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ochre rounded-sm active:translate-y-[1px] transition-transform duration-100"
+                                                    className="flex-1 min-w-0 flex items-center gap-3.5 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm active:translate-y-[1px] transition-transform duration-100"
                                                 >
                                                     <span
                                                         className={clsx(
-                                                            'flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border-[1.5px] border-ink transition-colors duration-180 ease-out',
-                                                            done ? 'bg-ink text-on-ink' : 'bg-card text-transparent group-hover:bg-subtle/50'
+                                                            'flex h-6 w-6 shrink-0 items-center justify-center rounded-sm border-[1.5px] transition-colors duration-180 ease-out',
+                                                            done
+                                                                ? 'border-accent bg-mint-surface text-on-mint'
+                                                                : 'border-border-token bg-page text-transparent group-hover:border-accent group-hover:bg-mint-soft/60'
                                                         )}
                                                         aria-hidden="true"
                                                     >
@@ -465,8 +473,8 @@ const Dashboard = () => {
                                                                     className={clsx(
                                                                         'h-2.5 w-2.5 rounded-full transition-[background-color,transform] duration-180 ease-out',
                                                                         day.completed
-                                                                            ? 'bg-ochre scale-100'
-                                                                            : 'bg-warm-border scale-90'
+                                                                            ? 'bg-accent scale-100'
+                                                                            : 'bg-border-token scale-90'
                                                                     )}
                                                                 />
                                                             );
@@ -477,7 +485,7 @@ const Dashboard = () => {
                                                         to={`/habits/${habit.id}`}
                                                         aria-label={`View analytics for ${habit.name}`}
                                                         title="View analytics"
-                                                        className="flex h-7 w-7 items-center justify-center rounded border border-transparent text-muted opacity-70 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 hover:border-warm-border hover:bg-page hover:text-main transition-[opacity,background-color,border-color,color] duration-150"
+                                                        className="flex h-7 w-7 items-center justify-center rounded border border-transparent text-muted opacity-75 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 hover:border-accent/50 hover:bg-card hover:text-accent-text transition-[opacity,background-color,border-color,color] duration-150"
                                                     >
                                                         <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                                                     </Link>

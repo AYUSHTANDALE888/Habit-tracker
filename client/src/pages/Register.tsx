@@ -79,7 +79,7 @@ const Register = () => {
 
                     {/* Mode Switcher */}
                     <div
-                        className="grid grid-cols-2 gap-1 rounded border-[1.5px] border-warm-border bg-sidebar p-1"
+                        className="grid grid-cols-2 gap-1 rounded border-[1.5px] border-border-token bg-sidebar p-1"
                         role="tablist"
                         aria-label="Authentication mode"
                     >
@@ -94,7 +94,7 @@ const Register = () => {
                         <span
                             role="tab"
                             aria-selected="true"
-                            className="rounded-sm border border-warm-border bg-card py-1.5 text-center text-xs font-semibold text-main"
+                            className="rounded-sm border border-accent bg-mint-soft py-1.5 text-center text-xs font-semibold text-main"
                         >
                             Create account
                         </span>
@@ -155,7 +155,7 @@ const Register = () => {
                                     type="button"
                                     onClick={() => setShowPassword((prev) => !prev)}
                                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                                    className="flex h-7 w-7 items-center justify-center rounded-sm text-muted hover:text-main transition-colors duration-150 cursor-pointer"
+                                    className="flex h-7 w-7 items-center justify-center rounded-sm text-muted hover:text-accent-text transition-colors duration-150 cursor-pointer"
                                 >
                                     <AnimatePresence mode="wait" initial={false}>
                                         <motion.span

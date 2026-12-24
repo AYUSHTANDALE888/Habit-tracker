@@ -11,8 +11,8 @@ export const PageHeader = ({ eyebrow, title, subtitle, actions }: PageHeaderProp
     return (
         <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="flex flex-col gap-1 min-w-0">
-                <span className="font-mono text-xs text-ochre uppercase tracking-wider">{eyebrow}</span>
-                <h1 className="font-display text-[28px] leading-[34px] sm:text-[40px] sm:leading-[46px] font-bold tracking-[-0.02em] text-main">
+                <span className="font-mono text-xs text-accent-text uppercase tracking-wider">{eyebrow}</span>
+                <h1 className="font-display text-[28px] leading-[34px] sm:text-[36px] sm:leading-[42px] font-bold tracking-[-0.02em] text-main">
                     {title}
                 </h1>
                 {subtitle && <p className="text-sm text-muted mt-0.5">{subtitle}</p>}

@@ -15,31 +15,31 @@ const DEMO_HABITS: DemoHabitSeed[] = [
     {
         name: 'Drink 2L water',
         icon: 'droplets',
-        color: '#9B4500',
+        color: '#388186',
         pattern: [true, true, true, true, true, true, true],
     },
     {
         name: 'Morning mobility — 15 min',
         icon: 'activity',
-        color: '#181612',
+        color: '#2E2B2B',
         pattern: [true, false, true, true, true, true, true],
     },
     {
         name: 'Deep work block (no phone)',
         icon: 'focus',
-        color: '#166534',
+        color: '#A5E9E1',
         pattern: [true, true, false, true, true, true, true],
     },
     {
         name: 'Read 20 pages',
         icon: 'book',
-        color: '#7C766E',
+        color: '#2E6D72',
         pattern: [true, true, true, false, true, true, false],
     },
     {
         name: 'Evening reflection note',
         icon: 'pen',
-        color: '#682C00',
+        color: '#5E5858',
         pattern: [false, true, true, true, true, false, false],
     },
 ];

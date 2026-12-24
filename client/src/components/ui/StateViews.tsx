@@ -14,7 +14,7 @@ export const LoadingState = ({ label = 'Loading ledger…' }: { label?: string }
                 {[0, 1, 2].map((i) => (
                     <div
                         key={i}
-                        className="h-24 rounded-md border-[1.5px] border-warm-border bg-sidebar opacity-70"
+                        className="h-24 rounded-md border-[1.5px] border-border-token bg-sidebar opacity-75"
                     />
                 ))}
             </div>
@@ -22,7 +22,7 @@ export const LoadingState = ({ label = 'Loading ledger…' }: { label?: string }
                 {[0, 1, 2, 3].map((i) => (
                     <div
                         key={i}
-                        className="h-16 rounded border-[1.5px] border-warm-border bg-card opacity-70"
+                        className="h-16 rounded border-[1.5px] border-border-token bg-card opacity-75"
                     />
                 ))}
             </div>
@@ -128,7 +128,7 @@ export const ConfirmDialog = ({
                     initial="initial"
                     animate="animate"
                     exit="exit"
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-charcoal/55 p-4"
                     onClick={() => !loading && onCancel()}
                 >
                     <motion.div
@@ -141,7 +141,7 @@ export const ConfirmDialog = ({
                         initial="initial"
                         animate="animate"
                         exit="exit"
-                        className="w-full max-w-md rounded-md border-[1.5px] border-warm-border bg-card p-6 space-y-5"
+                        className="w-full max-w-md rounded-md border-[1.5px] border-border-token bg-card p-6 space-y-5"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="flex items-start justify-between gap-4">
@@ -158,7 +158,7 @@ export const ConfirmDialog = ({
                                 onClick={onCancel}
                                 disabled={loading}
                                 aria-label="Close dialog"
-                                className="flex h-8 w-8 items-center justify-center rounded border border-transparent text-muted hover:border-warm-border hover:text-main transition-colors duration-150 cursor-pointer"
+                                className="flex h-8 w-8 items-center justify-center rounded border border-transparent text-muted hover:border-border-token hover:text-main transition-colors duration-150 cursor-pointer"
                             >
                                 <X className="h-4 w-4" />
                             </button>

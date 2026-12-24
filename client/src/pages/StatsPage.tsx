@@ -36,9 +36,9 @@ const StatsTooltip = ({
     const count = item.value ?? 0;
 
     return (
-        <div className="rounded border-[1.5px] border-warm-border bg-card px-3 py-2 text-xs text-main transition-opacity duration-150">
+        <div className="rounded border-[1.5px] border-border-token bg-card px-3 py-2 text-xs text-main transition-opacity duration-150">
             <p className="font-mono text-[11px] text-muted">{item.payload?.fullLabel}</p>
-            <p className="font-mono font-bold text-main mt-0.5 tabular-nums">
+            <p className="font-mono font-bold text-accent-text mt-0.5 tabular-nums">
                 {count} {count === 1 ? 'completion' : 'completions'}
             </p>
         </div>
@@ -100,24 +100,24 @@ const StatsPage = () => {
     const getHeatmapTone = (count: number): { className: string; levelLabel: string } => {
         if (count === 0) {
             return {
-                className: 'bg-subtle border-warm-border',
+                className: 'bg-subtle border-border-token',
                 levelLabel: 'None',
             };
         }
         if (activeHabits > 0 && count >= activeHabits) {
             return {
-                className: 'bg-ochre border-ochre text-white',
+                className: 'bg-accent border-accent text-on-accent',
                 levelLabel: 'Full day',
             };
         }
         if (count >= 3) {
             return {
-                className: 'bg-ochre/70 border-ochre/70',
+                className: 'bg-mint-surface border-accent text-on-mint',
                 levelLabel: 'High',
             };
         }
         return {
-            className: 'bg-ochre/35 border-ochre/45',
+            className: 'bg-mint-surface/55 border-accent/55',
             levelLabel: 'Partial',
         };
     };
@@ -130,7 +130,7 @@ const StatsPage = () => {
                 actions={
                     <LayoutGroup id="stats-range">
                         <div
-                            className="inline-flex rounded border-[1.5px] border-warm-border bg-sidebar p-1"
+                            className="inline-flex rounded border-[1.5px] border-border-token bg-sidebar p-1"
                             role="tablist"
                             aria-label="Statistics time range"
                         >
@@ -152,7 +152,7 @@ const StatsPage = () => {
                                             <motion.span
                                                 layoutId="stats-range-pill"
                                                 transition={NAV_PILL_TRANSITION}
-                                                className="absolute inset-0 rounded-sm border border-warm-border bg-card"
+                                                className="absolute inset-0 rounded-sm border border-accent bg-mint-soft"
                                                 aria-hidden="true"
                                             />
                                         )}
@@ -179,13 +179,14 @@ const StatsPage = () => {
                             label={`Completions (${timeRange}d)`}
                             value={<AnimatedNumber value={rangeCompletions} />}
                             icon={CheckCheck}
+                            accent="teal"
                             hint={`Month total: ${stats.totalCompletions}`}
                         />
                         <MetricCard
                             label={`Consistency (${timeRange}d)`}
                             value={<AnimatedNumber value={rangeConsistency} suffix="%" />}
                             icon={Zap}
-                            accent="ochre"
+                            accent="mint"
                             hint={`Month score: ${stats.focusScore}%`}
                             progressRatio={rangeConsistency / 100}
                         />
@@ -204,7 +205,7 @@ const StatsPage = () => {
                         </div>
 
                         {!hasActivityInRange ? (
-                            <div className="py-12 px-4 text-center rounded border border-dashed border-warm-border bg-sidebar">
+                            <div className="py-12 px-4 text-center rounded border border-dashed border-border-token bg-sidebar">
                                 <p className="text-sm font-semibold text-main">
                                     No completions recorded in the last {timeRange} days
                                 </p>
@@ -220,17 +221,17 @@ const StatsPage = () => {
                                             dataKey="shortLabel"
                                             interval={timeRange === 30 ? 4 : timeRange === 14 ? 1 : 0}
                                             tickLine={false}
-                                            axisLine={{ stroke: 'var(--border-warm)' }}
-                                            tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'Space Mono' }}
+                                            axisLine={{ stroke: 'var(--border-color)' }}
+                                            tick={{ fill: 'var(--text-main)', fontSize: 11, fontFamily: 'Space Mono' }}
                                         />
                                         <YAxis
                                             allowDecimals={false}
                                             tickLine={false}
                                             axisLine={false}
-                                            tick={{ fill: 'var(--text-muted)', fontSize: 11, fontFamily: 'Space Mono' }}
+                                            tick={{ fill: 'var(--text-main)', fontSize: 11, fontFamily: 'Space Mono' }}
                                         />
                                         <Tooltip
-                                            cursor={{ fill: 'var(--bg-subtle)', opacity: 0.6 }}
+                                            cursor={{ fill: 'var(--accent-mint-soft)', opacity: 0.7 }}
                                             content={<StatsTooltip />}
                                         />
                                         <Bar
@@ -246,7 +247,9 @@ const StatsPage = () => {
                                                 return (
                                                     <Cell
                                                         key={entry.date}
-                                                        fill={isFullDay ? 'var(--accent-ochre)' : 'var(--ink-primary)'}
+                                                        fill={isFullDay ? 'var(--accent-mint)' : 'var(--accent-teal)'}
+                                                        stroke={isFullDay ? 'var(--accent-teal)' : 'none'}
+                                                        strokeWidth={isFullDay ? 1.5 : 0}
                                                     />
                                                 );
                                             })}
@@ -281,10 +284,22 @@ const StatsPage = () => {
                             </div>
                             <div className="flex items-center gap-2 font-mono text-xs text-muted shrink-0">
                                 <span>0</span>
-                                <span className="h-3.5 w-3.5 rounded-sm bg-subtle border border-warm-border" title="0 completions" />
-                                <span className="h-3.5 w-3.5 rounded-sm bg-ochre/35 border border-ochre/45" title="1-2 completions" />
-                                <span className="h-3.5 w-3.5 rounded-sm bg-ochre/70 border border-ochre/70" title="3+ completions" />
-                                <span className="h-3.5 w-3.5 rounded-sm bg-ochre border border-ochre" title="All active habits" />
+                                <span
+                                    className="h-3.5 w-3.5 rounded-sm bg-subtle border border-border-token"
+                                    title="0 completions"
+                                />
+                                <span
+                                    className="h-3.5 w-3.5 rounded-sm bg-mint-surface/55 border border-accent/55"
+                                    title="1-2 completions"
+                                />
+                                <span
+                                    className="h-3.5 w-3.5 rounded-sm bg-mint-surface border border-accent"
+                                    title="3+ completions"
+                                />
+                                <span
+                                    className="h-3.5 w-3.5 rounded-sm bg-accent border border-accent"
+                                    title="All active habits"
+                                />
                                 <span>All</span>
                             </div>
                         </div>
@@ -305,7 +320,7 @@ const StatsPage = () => {
                                         title={`${label}: ${count} completions (${tone.levelLabel})`}
                                         aria-label={`${label}: ${count} completions (${tone.levelLabel})`}
                                         className={clsx(
-                                            'h-5 rounded-sm border flex items-center justify-center font-mono text-[10px] leading-none transition-[background-color,border-color,transform] duration-150 hover:border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ochre cursor-default',
+                                            'h-5 rounded-sm border flex items-center justify-center font-mono text-[10px] leading-none transition-[background-color,border-color,transform] duration-150 hover:border-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-default',
                                             tone.className
                                         )}
                                     >
