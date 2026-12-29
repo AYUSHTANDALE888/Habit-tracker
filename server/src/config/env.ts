@@ -12,17 +12,29 @@ export const IS_EXPLICIT_DEV = rawNodeEnv === 'development';
 export const NODE_ENV = rawNodeEnv || 'production';
 export const PORT = Number(process.env.PORT) || 3000;
 
+export const MIN_PRODUCTION_JWT_SECRET_LENGTH = 32;
+
 export function getJwtSecret(): string {
     const secret = process.env.JWT_SECRET?.trim();
-    if (secret) {
-        return secret;
-    }
-
     if (IS_EXPLICIT_DEV) {
-        return DEV_JWT_FALLBACK;
+        return secret || DEV_JWT_FALLBACK;
     }
 
-    throw new Error('JWT_SECRET environment variable is required outside explicit development mode.');
+    if (!secret) {
+        throw new Error('JWT_SECRET environment variable is required outside explicit development mode.');
+    }
+
+    if (secret === DEV_JWT_FALLBACK) {
+        throw new Error('Development fallback JWT_SECRET cannot be used outside explicit development mode.');
+    }
+
+    if (secret.length < MIN_PRODUCTION_JWT_SECRET_LENGTH) {
+        throw new Error(
+            `JWT_SECRET must be at least ${MIN_PRODUCTION_JWT_SECRET_LENGTH} characters outside explicit development mode.`
+        );
+    }
+
+    return secret;
 }
 
 export function isCookieSecure(): boolean {
@@ -43,6 +55,10 @@ export function getAllowedOrigins(): string[] {
 
     if (!configured || configured.length === 0) {
         return devDefaults;
+    }
+
+    if (configured.some((origin) => origin.includes('*'))) {
+        throw new Error('Wildcard "*" is not permitted in CLIENT_ORIGIN when credentials are enabled.');
     }
 
     return Array.from(new Set([...devDefaults, ...configured]));
