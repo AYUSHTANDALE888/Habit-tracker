@@ -4,6 +4,10 @@ export function toLocalDateString(date: Date = new Date()): string {
     return format(date, 'yyyy-MM-dd');
 }
 
+export function getClientTzOffsetParam(): number {
+    return new Date().getTimezoneOffset();
+}
+
 /**
  * Normalizes either YYYY-MM-DD or an ISO timestamp (YYYY-MM-DDT...) to YYYY-MM-DD without shifting days.
  */
@@ -28,8 +32,10 @@ export interface WeekDayInfo {
     isToday: boolean;
 }
 
-export function getWeekDaysMondayToSunday(referenceDate: Date = new Date()): WeekDayInfo[] {
-    const todayStr = toLocalDateString(referenceDate);
+export function getWeekDaysMondayToSunday(
+    referenceDate: Date = new Date(),
+    todayStr: string = toLocalDateString(new Date())
+): WeekDayInfo[] {
     const monday = startOfWeek(referenceDate, { weekStartsOn: 1 });
     return Array.from({ length: 7 }, (_, idx) => {
         const d = addDays(monday, idx);
@@ -42,6 +48,10 @@ export function getWeekDaysMondayToSunday(referenceDate: Date = new Date()): Wee
             isToday: dateStr === todayStr,
         };
     });
+}
+
+export function getShiftedWeekReferenceDate(baseDate: Date, deltaWeeks: number): Date {
+    return addDays(baseDate, deltaWeeks * 7);
 }
 
 export function formatWeekRangeLabel(days: WeekDayInfo[]): string {

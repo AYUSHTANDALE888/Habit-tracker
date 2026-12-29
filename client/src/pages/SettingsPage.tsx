@@ -1,33 +1,21 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
-import {
-    Download,
-    LogOut,
-    CheckCircle2,
-    AlertCircle,
-    Moon,
-    Sun,
-    ArrowUpRight,
-    Lock,
-    Eye,
-    EyeOff,
-    Shield,
-} from 'lucide-react';
+import { AnimatePresence } from 'framer-motion';
+import { Download, LogOut, Moon, Sun, ArrowUpRight, Shield } from 'lucide-react';
 import clsx from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import api, { extractApiError } from '../lib/api';
 import { toLocalDateString } from '../lib/dates';
-import { alertVariants } from '../lib/motion';
 import type { UserDataExport } from '../types';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
-import { TextField } from '../components/ui/TextField';
+import { PasswordField } from '../components/ui/PasswordField';
+import { StatusBanner } from '../components/ui/StatusBanner';
 
 const SettingsPage = () => {
-    const { logout, changePassword } = useAuth();
+    const { logout, loggingOut, changePassword } = useAuth();
     const { isDarkMode, toggleTheme } = useTheme();
 
     // Data export state
@@ -38,9 +26,6 @@ const SettingsPage = () => {
     const [currentPassword, setCurrentPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
-    const [showCurrentPw, setShowCurrentPw] = useState(false);
-    const [showNewPw, setShowNewPw] = useState(false);
-    const [showConfirmPw, setShowConfirmPw] = useState(false);
     const [savingPassword, setSavingPassword] = useState(false);
     const [passwordStatus, setPasswordStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -81,6 +66,10 @@ const SettingsPage = () => {
             setPasswordStatus({ type: 'error', text: 'New password must be at least 6 characters.' });
             return;
         }
+        if (newPassword.length > 128) {
+            setPasswordStatus({ type: 'error', text: 'New password must be 128 characters or fewer.' });
+            return;
+        }
         if (newPassword !== confirmPassword) {
             setPasswordStatus({ type: 'error', text: 'New password and confirmation do not match.' });
             return;
@@ -103,7 +92,10 @@ const SettingsPage = () => {
             setCurrentPassword('');
             setNewPassword('');
             setConfirmPassword('');
-            setPasswordStatus({ type: 'success', text: 'Password updated successfully.' });
+            setPasswordStatus({
+                type: 'success',
+                text: 'Password updated successfully. Other sessions have been signed out.',
+            });
         } catch (err) {
             setPasswordStatus({ type: 'error', text: extractApiError(err, 'Unable to update password.') });
         } finally {
@@ -129,28 +121,7 @@ const SettingsPage = () => {
             />
 
             <AnimatePresence initial={false}>
-                {status && (
-                    <motion.div
-                        key="settings-status"
-                        role="status"
-                        variants={alertVariants}
-                        initial="initial"
-                        animate="animate"
-                        exit="exit"
-                        className={
-                            status.type === 'success'
-                                ? 'rounded border-[1.5px] border-border-token bg-card px-4 py-3 flex items-center gap-2.5 text-main'
-                                : 'rounded border-[1.5px] border-danger bg-danger-bg px-4 py-3 flex items-center gap-2.5 text-danger-text'
-                        }
-                    >
-                        {status.type === 'success' ? (
-                            <CheckCircle2 className="h-[18px] w-[18px] text-mint-text shrink-0" aria-hidden="true" />
-                        ) : (
-                            <AlertCircle className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                        )}
-                        <span className="text-sm font-medium">{status.text}</span>
-                    </motion.div>
-                )}
+                {status && <StatusBanner key="settings-status" type={status.type} message={status.text} />}
             </AnimatePresence>
 
             {/* A. Appearance & Data Panel */}
@@ -166,7 +137,7 @@ const SettingsPage = () => {
                             </p>
                         </div>
                         <div
-                            className="inline-flex rounded border-[1.5px] border-border-token bg-subtle p-1 self-start sm:self-auto"
+                            className="inline-flex shrink-0 rounded border-[1.5px] border-border-token bg-subtle p-1 self-start sm:self-auto"
                             role="group"
                             aria-label="Theme selection"
                         >
@@ -175,7 +146,7 @@ const SettingsPage = () => {
                                 aria-pressed={!isDarkMode}
                                 onClick={() => isDarkMode && toggleTheme()}
                                 className={clsx(
-                                    'inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors duration-150 cursor-pointer',
+                                    'inline-flex whitespace-nowrap items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors duration-150 cursor-pointer',
                                     !isDarkMode
                                         ? 'bg-accent text-on-accent'
                                         : 'text-secondary hover:text-main'
@@ -189,7 +160,7 @@ const SettingsPage = () => {
                                 aria-pressed={isDarkMode}
                                 onClick={() => !isDarkMode && toggleTheme()}
                                 className={clsx(
-                                    'inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors duration-150 cursor-pointer',
+                                    'inline-flex whitespace-nowrap items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-semibold transition-colors duration-150 cursor-pointer',
                                     isDarkMode
                                         ? 'bg-accent text-on-accent'
                                         : 'text-secondary hover:text-main'
@@ -234,92 +205,52 @@ const SettingsPage = () => {
                 <Panel surface="card" padding="lg" className="flex flex-col gap-5">
                     <AnimatePresence initial={false}>
                         {passwordStatus && (
-                            <motion.div
+                            <StatusBanner
                                 key="password-status"
-                                role="status"
-                                variants={alertVariants}
-                                initial="initial"
-                                animate="animate"
-                                exit="exit"
-                                className={
-                                    passwordStatus.type === 'success'
-                                        ? 'rounded border-[1.5px] border-border-token bg-subtle px-4 py-3 flex items-center gap-2.5 text-main'
-                                        : 'rounded border-[1.5px] border-danger bg-danger-bg px-4 py-3 flex items-center gap-2.5 text-danger-text'
-                                }
-                            >
-                                {passwordStatus.type === 'success' ? (
-                                    <CheckCircle2 className="h-[18px] w-[18px] text-mint-text shrink-0" aria-hidden="true" />
-                                ) : (
-                                    <AlertCircle className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                                )}
-                                <span className="text-sm font-medium">{passwordStatus.text}</span>
-                            </motion.div>
+                                type={passwordStatus.type}
+                                message={passwordStatus.text}
+                            />
                         )}
                     </AnimatePresence>
 
                     <form onSubmit={handleChangePassword} className="flex flex-col gap-4" noValidate>
-                        <TextField
+                        <PasswordField
                             label="Current password"
-                            type={showCurrentPw ? 'text' : 'password'}
                             autoComplete="current-password"
                             required
                             placeholder="Enter current password"
                             value={currentPassword}
                             onChange={(e) => setCurrentPassword(e.target.value)}
-                            leadingIcon={<Lock className="h-4 w-4" />}
-                            trailingAction={
-                                <button
-                                    type="button"
-                                    onClick={() => setShowCurrentPw((p) => !p)}
-                                    aria-label={showCurrentPw ? 'Hide current password' : 'Show current password'}
-                                    className="flex h-7 w-7 items-center justify-center rounded-sm text-muted hover:text-main transition-colors duration-150 cursor-pointer"
-                                >
-                                    {showCurrentPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                                </button>
-                            }
+                            showLabel="Show current password"
+                            hideLabel="Hide current password"
+                            iconSizeClass="h-4 w-4"
                         />
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <TextField
+                            <PasswordField
                                 label="New password"
-                                type={showNewPw ? 'text' : 'password'}
                                 autoComplete="new-password"
                                 required
+                                maxLength={128}
                                 placeholder="At least 6 characters"
                                 value={newPassword}
                                 onChange={(e) => setNewPassword(e.target.value)}
-                                leadingIcon={<Lock className="h-4 w-4" />}
-                                trailingAction={
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowNewPw((p) => !p)}
-                                        aria-label={showNewPw ? 'Hide new password' : 'Show new password'}
-                                        className="flex h-7 w-7 items-center justify-center rounded-sm text-muted hover:text-main transition-colors duration-150 cursor-pointer"
-                                    >
-                                        {showNewPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                                    </button>
-                                }
+                                showLabel="Show new password"
+                                hideLabel="Hide new password"
+                                iconSizeClass="h-4 w-4"
                             />
 
-                            <TextField
+                            <PasswordField
                                 label="Confirm new password"
-                                type={showConfirmPw ? 'text' : 'password'}
                                 autoComplete="new-password"
                                 required
+                                maxLength={128}
                                 placeholder="Repeat new password"
                                 value={confirmPassword}
                                 onChange={(e) => setConfirmPassword(e.target.value)}
-                                leadingIcon={<Lock className="h-4 w-4" />}
-                                trailingAction={
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowConfirmPw((p) => !p)}
-                                        aria-label={showConfirmPw ? 'Hide password confirmation' : 'Show password confirmation'}
-                                        className="flex h-7 w-7 items-center justify-center rounded-sm text-muted hover:text-main transition-colors duration-150 cursor-pointer"
-                                    >
-                                        {showConfirmPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                                    </button>
-                                }
+                                showLabel="Show password confirmation"
+                                hideLabel="Hide password confirmation"
+                                iconSizeClass="h-4 w-4"
                             />
                         </div>
 
@@ -350,17 +281,18 @@ const SettingsPage = () => {
                             <span>Current browser session</span>
                         </p>
                         <p className="text-sm text-secondary">
-                            Authenticated via httpOnly cookie session (7-day expiry). Sign out to clear it on this browser.
+                            Authenticated via httpOnly cookie session (7-day expiry). Sign out to revoke this session.
                         </p>
                     </div>
                     <Button
                         variant="danger"
                         size="sm"
+                        loading={loggingOut}
                         onClick={() => void logout()}
                         className="self-start sm:self-auto shrink-0"
                     >
-                        <LogOut className="h-4 w-4" aria-hidden="true" />
-                        <span>Sign out</span>
+                        {!loggingOut && <LogOut className="h-4 w-4" aria-hidden="true" />}
+                        <span>{loggingOut ? 'Signing out…' : 'Sign out'}</span>
                     </Button>
                 </Panel>
             </section>

@@ -31,7 +31,7 @@ export const Panel = ({
     return (
         <div
             className={clsx(
-                'rounded-md border-[1.5px] border-border-token',
+                'w-full min-w-0 rounded-md border-[1.5px] border-border-token',
                 surfaceClasses[surface],
                 paddingClasses[padding],
                 className

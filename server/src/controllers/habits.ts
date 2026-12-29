@@ -3,17 +3,39 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { AuthRequest } from '../middleware/auth';
 
+const uuidParamSchema = z.string().uuid('Invalid habit ID');
+
 const habitSchema = z.object({
-    name: z.string().trim().min(1, 'Habit name is required').max(80, 'Habit name must be 80 characters or fewer'),
+    name: z
+        .string()
+        .trim()
+        .min(1, 'Habit name is required')
+        .max(80, 'Habit name must be 80 characters or fewer'),
     icon: z.string().trim().max(32).optional(),
-    color: z.string().trim().max(32).optional(),
+    color: z
+        .string()
+        .trim()
+        .regex(/^#[0-9A-Fa-f]{6}$/, 'Color must be a valid 6-digit hex code')
+        .optional(),
     isActive: z.boolean().optional(),
 });
 
 export const getHabits = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
+        const statusParam = typeof req.query.status === 'string' ? req.query.status : 'active';
+        if (statusParam !== 'active' && statusParam !== 'archived' && statusParam !== 'all') {
+            res.status(400).json({ error: 'Invalid status filter (expected active, archived, or all)' });
+            return;
+        }
+
+        const isActiveFilter =
+            statusParam === 'all' ? undefined : statusParam === 'active' ? true : false;
+
         const habits = await prisma.habit.findMany({
-            where: { userId: req.user!.id, isActive: true },
+            where: {
+                userId: req.user!.id,
+                ...(isActiveFilter !== undefined && { isActive: isActiveFilter }),
+            },
             orderBy: { createdAt: 'desc' },
         });
         res.json(habits);
@@ -25,8 +47,13 @@ export const getHabits = async (req: AuthRequest, res: Response): Promise<void> 
 
 export const getHabitById = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-        const id = req.params.id as string;
-        const habit = await prisma.habit.findUnique({ where: { id } });
+        const parsedId = uuidParamSchema.safeParse(req.params.id);
+        if (!parsedId.success) {
+            res.status(400).json({ error: 'Invalid habit ID' });
+            return;
+        }
+
+        const habit = await prisma.habit.findUnique({ where: { id: parsedId.data } });
 
         if (!habit || habit.userId !== req.user!.id) {
             res.status(404).json({ error: 'Habit not found' });
@@ -54,7 +81,7 @@ export const createHabit = async (req: AuthRequest, res: Response): Promise<void
         res.status(201).json(habit);
     } catch (error) {
         if (error instanceof z.ZodError) {
-            res.status(400).json({ error: error.issues[0]?.message || 'Invalid habit payload', issues: error.issues });
+            res.status(400).json({ error: error.issues[0]?.message || 'Invalid habit payload' });
             return;
         }
         console.error('Create habit error:', error);
@@ -64,7 +91,12 @@ export const createHabit = async (req: AuthRequest, res: Response): Promise<void
 
 export const updateHabit = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-        const id = req.params.id as string;
+        const parsedId = uuidParamSchema.safeParse(req.params.id);
+        if (!parsedId.success) {
+            res.status(400).json({ error: 'Invalid habit ID' });
+            return;
+        }
+        const id = parsedId.data;
         const parsed = habitSchema.partial().parse(req.body);
 
         const habit = await prisma.habit.findUnique({ where: { id } });
@@ -85,7 +117,7 @@ export const updateHabit = async (req: AuthRequest, res: Response): Promise<void
         res.json(updatedHabit);
     } catch (error) {
         if (error instanceof z.ZodError) {
-            res.status(400).json({ error: error.issues[0]?.message || 'Invalid habit update', issues: error.issues });
+            res.status(400).json({ error: error.issues[0]?.message || 'Invalid habit update' });
             return;
         }
         console.error('Update habit error:', error);
@@ -95,9 +127,14 @@ export const updateHabit = async (req: AuthRequest, res: Response): Promise<void
 
 export const deleteHabit = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-        const id = req.params.id as string;
-        const habit = await prisma.habit.findUnique({ where: { id } });
+        const parsedId = uuidParamSchema.safeParse(req.params.id);
+        if (!parsedId.success) {
+            res.status(400).json({ error: 'Invalid habit ID' });
+            return;
+        }
+        const id = parsedId.data;
 
+        const habit = await prisma.habit.findUnique({ where: { id } });
         if (!habit || habit.userId !== req.user!.id) {
             res.status(404).json({ error: 'Habit not found' });
             return;

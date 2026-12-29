@@ -1,9 +1,10 @@
 FROM node:20-alpine
 WORKDIR /app
-COPY package*.json ./
+ARG DATABASE_URL=file:./dev.db
+COPY package*.json prisma.config.ts ./
+COPY prisma ./prisma/
 RUN npm install
 COPY . .
-RUN npx prisma generate
 RUN npm run build
 EXPOSE 3000
-CMD ["node", "dist/index.js"]
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/index.js"]

@@ -1,12 +1,37 @@
 import axios from 'axios';
 
-const API_BASE_URL =
-    import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'http://localhost:3000/api');
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
 const api = axios.create({
     baseURL: API_BASE_URL,
     withCredentials: true,
 });
+
+type UnauthorizedListener = () => void;
+
+let onUnauthorizedCallback: UnauthorizedListener | null = null;
+
+export function setUnauthorizedHandler(handler: UnauthorizedListener | null): void {
+    onUnauthorizedCallback = handler;
+}
+
+api.interceptors.response.use(
+    (response) => response,
+    (error: unknown) => {
+        if (axios.isAxiosError(error) && error.response?.status === 401) {
+            const reqUrl = error.config?.url || '';
+            const isAuthAttempt =
+                reqUrl.includes('/auth/login') ||
+                reqUrl.includes('/auth/register') ||
+                reqUrl.includes('/auth/me');
+
+            if (!isAuthAttempt && onUnauthorizedCallback) {
+                onUnauthorizedCallback();
+            }
+        }
+        return Promise.reject(error);
+    }
+);
 
 export function extractApiError(error: unknown, fallback = 'Something went wrong. Please try again.'): string {
     if (axios.isAxiosError(error)) {

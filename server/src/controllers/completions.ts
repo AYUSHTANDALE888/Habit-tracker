@@ -5,21 +5,39 @@ import { prisma } from '../lib/prisma';
 import { AuthRequest } from '../middleware/auth';
 import {
     addDaysDateOnly,
+    computeStreaksFromDateStrings,
     getLocalTodayString,
     getMondayOfWeekDateOnly,
+    getUTCTodayString,
     isValidDateOnly,
     parseDateOnlyUTC,
     toDateOnlyString,
 } from '../lib/dates';
 
 const completionSchema = z.object({
-    habitId: z.string().min(1, 'Habit ID is required'),
+    habitId: z.string().uuid('Invalid habit ID'),
     date: z.string().refine(isValidDateOnly, 'Date must be a valid YYYY-MM-DD calendar date'),
+    today: z
+        .string()
+        .refine(isValidDateOnly, 'Today must be a valid YYYY-MM-DD calendar date')
+        .optional(),
 });
 
 export const toggleCompletion = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-        const { habitId, date } = completionSchema.parse(req.body);
+        const { habitId, date, today } = completionSchema.parse(req.body);
+        const maxTimezoneToday = addDaysDateOnly(getUTCTodayString(), 1);
+        const referenceToday = today
+            ? today <= maxTimezoneToday
+                ? today
+                : maxTimezoneToday
+            : getLocalTodayString();
+
+        if (date > referenceToday) {
+            res.status(400).json({ error: 'Future completion dates are not allowed' });
+            return;
+        }
+
         const dateObj = parseDateOnlyUTC(date);
         const userId = req.user!.id;
 
@@ -52,14 +70,41 @@ export const toggleCompletion = async (req: AuthRequest, res: Response): Promise
             return { completed: true, date };
         });
 
-        res.json(result);
+        // Compute targeted single-habit ledger summary so callers avoid rescanning all user completions
+        const habitCompletions = await prisma.completion.findMany({
+            where: {
+                habitId,
+                userId,
+                date: { lte: parseDateOnlyUTC(referenceToday) },
+            },
+            select: { date: true },
+        });
+        const dateSet = new Set(habitCompletions.map((c) => toDateOnlyString(c.date)));
+        const { currentStreak, longestStreak } = computeStreaksFromDateStrings(
+            Array.from(dateSet),
+            referenceToday
+        );
+        const last7Dates = Array.from({ length: 7 }, (_, i) => addDaysDateOnly(referenceToday, i - 6));
+
+        res.json({
+            ...result,
+            habitSummary: {
+                habitId,
+                completedToday: dateSet.has(referenceToday),
+                currentStreak,
+                longestStreak,
+                last7Days: last7Dates.map((d) => ({
+                    date: d,
+                    completed: dateSet.has(d),
+                })),
+            },
+        });
     } catch (error) {
         if (error instanceof z.ZodError) {
-            res.status(400).json({ error: error.issues[0]?.message || 'Invalid completion payload', issues: error.issues });
+            res.status(400).json({ error: error.issues[0]?.message || 'Invalid completion payload' });
             return;
         }
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-            // Concurrent insert on the same (habitId, date); report current persisted state
             res.status(200).json({ completed: true });
             return;
         }
@@ -75,6 +120,10 @@ export const getCompletions = async (req: AuthRequest, res: Response): Promise<v
         if (typeof start === 'string' && typeof end === 'string') {
             if (!isValidDateOnly(start) || !isValidDateOnly(end)) {
                 res.status(400).json({ error: 'start and end must be valid YYYY-MM-DD dates' });
+                return;
+            }
+            if (start > end) {
+                res.status(400).json({ error: 'start date must be on or before end date' });
                 return;
             }
 

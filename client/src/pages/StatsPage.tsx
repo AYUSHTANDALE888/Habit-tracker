@@ -5,8 +5,10 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 
 import { format, eachDayOfInterval, subDays } from 'date-fns';
 import clsx from 'clsx';
 import api, { extractApiError } from '../lib/api';
-import { parseDateOnlyLocal, toLocalDateString } from '../lib/dates';
+import { getClientTzOffsetParam, parseDateOnlyLocal } from '../lib/dates';
 import { MOTION_DURATION, NAV_PILL_TRANSITION } from '../lib/motion';
+import { getCachedValue, setCachedValue } from '../lib/queryCache';
+import { useTodayString } from '../lib/useToday';
 import type { AnalyticsOverview } from '../types';
 import { AnimatedNumber } from '../components/ui/AnimatedNumber';
 import { MetricCard } from '../components/ui/MetricCard';
@@ -47,21 +49,32 @@ const StatsTooltip = ({
 
 const StatsPage = () => {
     const prefersReducedMotion = useReducedMotion();
-    const [stats, setStats] = useState<AnalyticsOverview | null>(null);
-    const [loading, setLoading] = useState(true);
+    const todayStr = useTodayString();
+    const today = parseDateOnlyLocal(todayStr);
+    const cacheKey = `stats:${todayStr}`;
+
+    const [stats, setStats] = useState<AnalyticsOverview | null>(
+        () => getCachedValue<AnalyticsOverview>(cacheKey) ?? null
+    );
+    const [loading, setLoading] = useState(() => !getCachedValue(cacheKey));
     const [error, setError] = useState('');
     const [timeRange, setTimeRange] = useState<RangeOption>(7);
     const [inspectedDay, setInspectedDay] = useState<{ label: string; count: number } | null>(null);
 
-    const today = new Date();
-    const todayStr = toLocalDateString(today);
-
     const fetchStats = useCallback(async () => {
+        const key = `stats:${todayStr}`;
+        const hasCache = Boolean(getCachedValue<AnalyticsOverview>(key));
         try {
             setError('');
-            setLoading(true);
-            const res = await api.get<AnalyticsOverview>(`/analytics/overview?today=${todayStr}`);
+            if (!hasCache) {
+                setLoading(true);
+            }
+            const tzOffset = getClientTzOffsetParam();
+            const res = await api.get<AnalyticsOverview>(
+                `/analytics/overview?today=${todayStr}&tzOffset=${tzOffset}`
+            );
             setStats(res.data);
+            setCachedValue(key, res.data);
         } catch (err) {
             setError(extractApiError(err, 'Unable to load statistics.'));
         } finally {
@@ -74,11 +87,17 @@ const StatsPage = () => {
     }, [fetchStats]);
 
     const activitySlice = stats ? stats.recentActivity.slice(-timeRange) : [];
-    const rangeCompletions = activitySlice.reduce((sum, item) => sum + item.count, 0);
     const activeHabits = stats?.activeHabits ?? 0;
-    const possibleInRange = activeHabits * timeRange;
+
+    // Prefer backend creation-date-aware range metrics; fallback cleanly if omitted
+    const backendRangeMetric = stats?.rangeMetrics?.[timeRange];
+    const rangeCompletions =
+        backendRangeMetric?.completions ?? activitySlice.reduce((sum, item) => sum + item.count, 0);
     const rangeConsistency =
-        possibleInRange > 0 ? Math.min(100, Math.round((rangeCompletions / possibleInRange) * 100)) : 0;
+        backendRangeMetric?.consistency ??
+        (activeHabits * timeRange > 0
+            ? Math.min(100, Math.round((rangeCompletions / (activeHabits * timeRange)) * 100))
+            : 0);
 
     const hasActivityInRange = activitySlice.some((item) => item.count > 0);
 
@@ -123,7 +142,7 @@ const StatsPage = () => {
     };
 
     return (
-        <div className="flex flex-col gap-8">
+        <div className="flex w-full min-w-0 flex-col gap-8">
             <PageHeader
                 eyebrow={`ANALYTICS · ${today.getFullYear()}`}
                 title="Statistics"
@@ -305,30 +324,33 @@ const StatsPage = () => {
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-16 gap-1.5">
-                            {sixteenWeeksDays.map((day) => {
-                                const dateStr = format(day, 'yyyy-MM-dd');
-                                const count = stats.heatmapData[dateStr] || 0;
-                                const label = format(day, 'MMM d, yyyy');
-                                const tone = getHeatmapTone(count);
+                        <div className="w-full min-w-0 overflow-x-auto pb-1">
+                            <div className="grid grid-cols-16 gap-1.5 min-w-[496px]">
+                                {sixteenWeeksDays.map((day) => {
+                                    const dateStr = format(day, 'yyyy-MM-dd');
+                                    const count = stats.heatmapData[dateStr] || 0;
+                                    const label = format(day, 'MMM d, yyyy');
+                                    const tone = getHeatmapTone(count);
 
-                                return (
-                                    <button
-                                        key={dateStr}
-                                        type="button"
-                                        onMouseEnter={() => setInspectedDay({ label, count })}
-                                        onFocus={() => setInspectedDay({ label, count })}
-                                        title={`${label}: ${count} completions (${tone.levelLabel})`}
-                                        aria-label={`${label}: ${count} completions (${tone.levelLabel})`}
-                                        className={clsx(
-                                            'h-5 rounded-sm border flex items-center justify-center font-mono text-[10px] leading-none transition-[background-color,border-color,transform] duration-150 hover:border-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-default',
-                                            tone.className
-                                        )}
-                                    >
-                                        <span className="sr-only">{count}</span>
-                                    </button>
-                                );
-                            })}
+                                    return (
+                                        <button
+                                            key={dateStr}
+                                            type="button"
+                                            onClick={() => setInspectedDay({ label, count })}
+                                            onMouseEnter={() => setInspectedDay({ label, count })}
+                                            onFocus={() => setInspectedDay({ label, count })}
+                                            title={`${label}: ${count} completions (${tone.levelLabel})`}
+                                            aria-label={`${label}: ${count} completions (${tone.levelLabel})`}
+                                            className={clsx(
+                                                'relative h-6 w-full min-w-[24px] overflow-hidden rounded-sm border flex items-center justify-center font-mono text-[10px] leading-none transition-[background-color,border-color,transform] duration-150 hover:border-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer',
+                                                tone.className
+                                            )}
+                                        >
+                                            <span className="sr-only">{count}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
                         </div>
                     </Panel>
 

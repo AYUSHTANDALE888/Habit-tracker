@@ -1,11 +1,12 @@
 import { CookieOptions, Request, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
-import { getJwtSecret, NODE_ENV } from '../config/env';
+import { getJwtSecret, isCookieSecure } from '../config/env';
 import { toDateOnlyString } from '../lib/dates';
-import { AuthRequest } from '../middleware/auth';
+import { AuthRequest, JwtSessionPayload } from '../middleware/auth';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -13,7 +14,7 @@ function getCookieOptions(): CookieOptions {
     return {
         httpOnly: true,
         sameSite: 'lax',
-        secure: NODE_ENV === 'production',
+        secure: isCookieSecure(),
         maxAge: SEVEN_DAYS_MS,
         path: '/',
     };
@@ -23,7 +24,7 @@ function getClearCookieOptions(): CookieOptions {
     return {
         httpOnly: true,
         sameSite: 'lax',
-        secure: NODE_ENV === 'production',
+        secure: isCookieSecure(),
         path: '/',
     };
 }
@@ -46,17 +47,28 @@ function sanitizeUser(user: {
     };
 }
 
-function signAuthToken(user: { id: string; email: string; subscriptionTier: string }): string {
-    return jwt.sign(
-        { id: user.id, email: user.email, subscriptionTier: user.subscriptionTier },
-        getJwtSecret(),
-        { expiresIn: '7d' }
-    );
+function signSessionToken(payload: JwtSessionPayload): string {
+    return jwt.sign(payload, getJwtSecret(), {
+        algorithm: 'HS256',
+        expiresIn: '7d',
+    });
+}
+
+function isSafeHttpUrl(value: string): boolean {
+    try {
+        const parsed = new URL(value);
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+        return false;
+    }
 }
 
 const registerSchema = z.object({
     email: z.string().trim().email('Please enter a valid email address').transform((v) => v.toLowerCase()),
-    password: z.string().min(6, 'Password must be at least 6 characters'),
+    password: z
+        .string()
+        .min(6, 'Password must be at least 6 characters')
+        .max(128, 'Password must be 128 characters or fewer'),
     fullName: z.string().trim().min(1, 'Full name is required').max(80, 'Full name is too long').optional(),
 });
 
@@ -67,7 +79,12 @@ const loginSchema = z.object({
 
 const updateProfileSchema = z.object({
     fullName: z.string().trim().min(1, 'Full name cannot be empty').max(80, 'Full name is too long').optional(),
-    avatarUrl: z.string().trim().url('Please enter a valid URL').optional().or(z.literal('')),
+    avatarUrl: z
+        .string()
+        .trim()
+        .max(500, 'Avatar URL is too long')
+        .refine((v) => v === '' || isSafeHttpUrl(v), 'Avatar URL must use http:// or https://')
+        .optional(),
 });
 
 const changePasswordSchema = z
@@ -95,20 +112,44 @@ export const register = async (req: Request, res: Response): Promise<void> => {
         }
 
         const passwordHash = await bcrypt.hash(password, 10);
-        const user = await prisma.user.create({
-            data: {
-                email,
-                passwordHash,
-                fullName: fullName || null,
-            },
+        const expiresAt = new Date(Date.now() + SEVEN_DAYS_MS);
+
+        const { user, session } = await prisma.$transaction(async (tx) => {
+            const createdUser = await tx.user.create({
+                data: {
+                    email,
+                    passwordHash,
+                    fullName: fullName || null,
+                },
+            });
+
+            const createdSession = await tx.session.create({
+                data: {
+                    userId: createdUser.id,
+                    tokenVersion: createdUser.tokenVersion,
+                    expiresAt,
+                },
+            });
+
+            return { user: createdUser, session: createdSession };
         });
 
-        const token = signAuthToken(user);
+        const token = signSessionToken({
+            id: user.id,
+            email: user.email,
+            subscriptionTier: user.subscriptionTier,
+            sid: session.id,
+            tv: user.tokenVersion,
+        });
         res.cookie('token', token, getCookieOptions());
         res.status(201).json({ user: sanitizeUser(user) });
     } catch (error) {
         if (error instanceof z.ZodError) {
-            res.status(400).json({ error: error.issues[0]?.message || 'Invalid registration data', issues: error.issues });
+            res.status(400).json({ error: error.issues[0]?.message || 'Invalid registration data' });
+            return;
+        }
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+            res.status(409).json({ error: 'An account with this email already exists' });
             return;
         }
         console.error('Register error:', error);
@@ -132,12 +173,37 @@ export const login = async (req: Request, res: Response): Promise<void> => {
             return;
         }
 
-        const token = signAuthToken(user);
+        const now = new Date();
+        const expiresAt = new Date(now.getTime() + SEVEN_DAYS_MS);
+
+        const [, session] = await prisma.$transaction([
+            prisma.session.deleteMany({
+                where: {
+                    userId: user.id,
+                    OR: [{ expiresAt: { lt: now } }, { revokedAt: { not: null } }],
+                },
+            }),
+            prisma.session.create({
+                data: {
+                    userId: user.id,
+                    tokenVersion: user.tokenVersion,
+                    expiresAt,
+                },
+            }),
+        ]);
+
+        const token = signSessionToken({
+            id: user.id,
+            email: user.email,
+            subscriptionTier: user.subscriptionTier,
+            sid: session.id,
+            tv: user.tokenVersion,
+        });
         res.cookie('token', token, getCookieOptions());
         res.json({ user: sanitizeUser(user) });
     } catch (error) {
         if (error instanceof z.ZodError) {
-            res.status(400).json({ error: error.issues[0]?.message || 'Invalid login input', issues: error.issues });
+            res.status(400).json({ error: error.issues[0]?.message || 'Invalid login input' });
             return;
         }
         console.error('Login error:', error);
@@ -145,7 +211,27 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     }
 };
 
-export const logout = (_req: Request, res: Response): void => {
+export const logout = async (req: Request, res: Response): Promise<void> => {
+    const token = req.cookies?.token;
+
+    if (typeof token === 'string' && token) {
+        try {
+            const verified = jwt.verify(token, getJwtSecret(), {
+                algorithms: ['HS256'],
+                ignoreExpiration: true,
+            }) as Partial<JwtSessionPayload>;
+
+            if (typeof verified.sid === 'string') {
+                await prisma.session.updateMany({
+                    where: { id: verified.sid, revokedAt: null },
+                    data: { revokedAt: new Date() },
+                });
+            }
+        } catch {
+            // Invalid token still gets cleared from browser cookie below
+        }
+    }
+
     res.clearCookie('token', getClearCookieOptions());
     res.json({ message: 'Logged out' });
 };
@@ -180,7 +266,7 @@ export const updateProfile = async (req: AuthRequest, res: Response): Promise<vo
         res.json({ user: sanitizeUser(user) });
     } catch (error) {
         if (error instanceof z.ZodError) {
-            res.status(400).json({ error: error.issues[0]?.message || 'Invalid profile data', issues: error.issues });
+            res.status(400).json({ error: error.issues[0]?.message || 'Invalid profile data' });
             return;
         }
         console.error('Update profile error:', error);
@@ -254,15 +340,48 @@ export const changePassword = async (req: AuthRequest, res: Response): Promise<v
         }
 
         const nextPasswordHash = await bcrypt.hash(newPassword, 10);
-        await prisma.user.update({
-            where: { id: user.id },
-            data: { passwordHash: nextPasswordHash },
+        const now = new Date();
+        const expiresAt = new Date(now.getTime() + SEVEN_DAYS_MS);
+
+        const { updatedUser, nextSession } = await prisma.$transaction(async (tx) => {
+            const savedUser = await tx.user.update({
+                where: { id: user.id },
+                data: {
+                    passwordHash: nextPasswordHash,
+                    tokenVersion: { increment: 1 },
+                },
+            });
+
+            // Revoke all previously issued sessions for this account
+            await tx.session.updateMany({
+                where: { userId: user.id, revokedAt: null },
+                data: { revokedAt: now },
+            });
+
+            // Issue a fresh session for the current authenticated request
+            const freshSession = await tx.session.create({
+                data: {
+                    userId: user.id,
+                    tokenVersion: savedUser.tokenVersion,
+                    expiresAt,
+                },
+            });
+
+            return { updatedUser: savedUser, nextSession: freshSession };
         });
 
+        const nextToken = signSessionToken({
+            id: updatedUser.id,
+            email: updatedUser.email,
+            subscriptionTier: updatedUser.subscriptionTier,
+            sid: nextSession.id,
+            tv: updatedUser.tokenVersion,
+        });
+        res.cookie('token', nextToken, getCookieOptions());
         res.json({ message: 'Password updated successfully' });
     } catch (error) {
         if (error instanceof z.ZodError) {
-            res.status(400).json({ error: error.issues[0]?.message || 'Invalid password input', issues: error.issues });
+            res.status(400).json({ error: error.issues[0]?.message || 'Invalid password input' });
             return;
         }
         console.error('Change password error:', error);

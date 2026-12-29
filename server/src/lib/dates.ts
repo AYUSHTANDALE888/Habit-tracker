@@ -1,5 +1,7 @@
 const DATE_ONLY_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
 /**
  * Validates that a string is a real YYYY-MM-DD calendar date.
  */
@@ -35,6 +37,35 @@ export function toDateOnlyString(date: Date): string {
 }
 
 /**
+ * Converts a timestamp instant into the caller's local calendar YYYY-MM-DD string
+ * using Date.prototype.getTimezoneOffset() minutes (UTC - local).
+ */
+export function toClientDateOnlyString(date: Date, tzOffsetMinutes?: number): string {
+    if (tzOffsetMinutes === undefined || !Number.isFinite(tzOffsetMinutes)) {
+        return toDateOnlyString(date);
+    }
+    const shifted = new Date(date.getTime() - tzOffsetMinutes * 60_000);
+    return shifted.toISOString().slice(0, 10);
+}
+
+/**
+ * Parses an optional timezone offset query param (?tzOffset=-330) matching JS getTimezoneOffset().
+ */
+export function parseTzOffsetParam(raw: unknown): number | undefined | null {
+    if (raw === undefined) {
+        return undefined;
+    }
+    if (typeof raw !== 'string' || raw.trim() === '') {
+        return null;
+    }
+    const num = Number(raw);
+    if (!Number.isInteger(num) || num < -840 || num > 840) {
+        return null;
+    }
+    return num;
+}
+
+/**
  * Returns the server's local calendar date formatted as YYYY-MM-DD.
  */
 export function getLocalTodayString(now: Date = new Date()): string {
@@ -42,6 +73,13 @@ export function getLocalTodayString(now: Date = new Date()): string {
     const month = String(now.getMonth() + 1).padStart(2, '0');
     const day = String(now.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
+}
+
+/**
+ * Returns the current UTC calendar date formatted as YYYY-MM-DD.
+ */
+export function getUTCTodayString(now: Date = new Date()): string {
+    return now.toISOString().slice(0, 10);
 }
 
 /**
@@ -79,6 +117,35 @@ export function getStartOfYearDateOnly(dateStr: string): string {
 }
 
 /**
+ * Returns an integer month index (year * 12 + zeroBasedMonth) for exact calendar month arithmetic.
+ */
+export function getMonthIndex(dateStr: string): number {
+    const [year, month] = dateStr.split('-').map(Number);
+    return year * 12 + (month - 1);
+}
+
+/**
+ * Formats a YYYY-MM-DD date string as "MMM yyyy" using pure UTC components.
+ */
+export function formatMonthYearUTC(dateStr: string): string {
+    const [year, month] = dateStr.split('-').map(Number);
+    return `${SHORT_MONTHS[month - 1]} ${year}`;
+}
+
+/**
+ * Formats a Monday YYYY-MM-DD date string as "Week W (MMM d)" using pure UTC Monday-week arithmetic.
+ */
+export function formatWeekCohortLabelUTC(mondayStr: string): string {
+    const date = parseDateOnlyUTC(mondayStr);
+    const yearStart = parseDateOnlyUTC(`${mondayStr.slice(0, 4)}-01-01`);
+    const daysSinceJan1 = Math.floor((date.getTime() - yearStart.getTime()) / (1000 * 60 * 60 * 24));
+    const weekNumber = Math.max(1, Math.floor(daysSinceJan1 / 7) + 1);
+    const monthLabel = SHORT_MONTHS[date.getUTCMonth()];
+    const dayNum = date.getUTCDate();
+    return `Week ${weekNumber} (${monthLabel} ${dayNum})`;
+}
+
+/**
  * Counts inclusive calendar days from startStr to endStr.
  */
 export function diffCalendarDaysInclusive(startStr: string, endStr: string): number {
@@ -89,20 +156,21 @@ export function diffCalendarDaysInclusive(startStr: string, endStr: string): num
 
 /**
  * Computes current active streak (ending today or yesterday) and longest historical streak
- * from an unsorted list of YYYY-MM-DD completion strings.
+ * from an unsorted list of YYYY-MM-DD completion strings, ignoring any dates beyond todayStr.
  */
 export function computeStreaksFromDateStrings(
     dateStrings: string[],
     todayStr: string
 ): { currentStreak: number; longestStreak: number } {
-    if (dateStrings.length === 0) {
+    const bounded = dateStrings.filter((d) => d <= todayStr);
+    if (bounded.length === 0) {
         return { currentStreak: 0, longestStreak: 0 };
     }
 
-    const uniqueSortedAsc = Array.from(new Set(dateStrings)).sort();
+    const uniqueSortedAsc = Array.from(new Set(bounded)).sort();
     const uniqueSet = new Set(uniqueSortedAsc);
 
-    // Longest streak across all recorded dates
+    // Longest streak across all recorded dates up to todayStr
     let longestStreak = 0;
     let run = 0;
     let prevDate: string | null = null;

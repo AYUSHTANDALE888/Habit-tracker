@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle, X } from 'lucide-react';
 import { alertVariants, dialogBackdropVariants, dialogPanelVariants } from '../../lib/motion';
@@ -95,6 +96,9 @@ interface ConfirmDialogProps {
     onCancel: () => void;
 }
 
+const FOCUSABLE_SELECTOR =
+    'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export const ConfirmDialog = ({
     isOpen,
     title,
@@ -104,22 +108,84 @@ export const ConfirmDialog = ({
     onConfirm,
     onCancel,
 }: ConfirmDialogProps) => {
+    const dialogRef = useRef<HTMLDivElement>(null);
     const cancelRef = useRef<HTMLButtonElement>(null);
+    const previousFocusRef = useRef<HTMLElement | null>(null);
+    const onCancelRef = useRef(onCancel);
+    const loadingRef = useRef(loading);
+
+    useEffect(() => {
+        onCancelRef.current = onCancel;
+    }, [onCancel]);
+
+    useEffect(() => {
+        loadingRef.current = loading;
+    }, [loading]);
 
     useEffect(() => {
         if (!isOpen) return;
-        cancelRef.current?.focus();
+
+        previousFocusRef.current =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+        const rootEl = document.getElementById('root');
+        if (rootEl) {
+            rootEl.setAttribute('aria-hidden', 'true');
+            rootEl.setAttribute('inert', '');
+        }
+
+        const focusTimer = window.setTimeout(() => {
+            cancelRef.current?.focus();
+        }, 0);
 
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && !loading) {
-                onCancel();
+            if (e.key === 'Escape' && !loadingRef.current) {
+                e.preventDefault();
+                onCancelRef.current();
+                return;
+            }
+
+            if (e.key === 'Tab' && dialogRef.current) {
+                const focusables = Array.from(
+                    dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+                ).filter((el) => el.offsetParent !== null);
+
+                if (focusables.length === 0) {
+                    e.preventDefault();
+                    return;
+                }
+
+                const first = focusables[0];
+                const last = focusables[focusables.length - 1];
+                const active = document.activeElement;
+
+                if (e.shiftKey) {
+                    if (active === first || !dialogRef.current.contains(active)) {
+                        e.preventDefault();
+                        last.focus();
+                    }
+                } else if (active === last || !dialogRef.current.contains(active)) {
+                    e.preventDefault();
+                    first.focus();
+                }
             }
         };
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [isOpen, loading, onCancel]);
 
-    return (
+        window.addEventListener('keydown', handleKeyDown);
+        return () => {
+            window.clearTimeout(focusTimer);
+            window.removeEventListener('keydown', handleKeyDown);
+            if (rootEl) {
+                rootEl.removeAttribute('aria-hidden');
+                rootEl.removeAttribute('inert');
+            }
+            const prev = previousFocusRef.current;
+            previousFocusRef.current = null;
+            prev?.focus();
+        };
+    }, [isOpen]);
+
+    const content = (
         <AnimatePresence>
             {isOpen && (
                 <motion.div
@@ -132,6 +198,7 @@ export const ConfirmDialog = ({
                     onClick={() => !loading && onCancel()}
                 >
                     <motion.div
+                        ref={dialogRef}
                         key="confirm-panel"
                         role="dialog"
                         aria-modal="true"
@@ -158,7 +225,7 @@ export const ConfirmDialog = ({
                                 onClick={onCancel}
                                 disabled={loading}
                                 aria-label="Close dialog"
-                                className="flex h-8 w-8 items-center justify-center rounded border border-transparent text-muted hover:border-border-token hover:text-main transition-colors duration-150 cursor-pointer"
+                                className="flex h-8 w-8 items-center justify-center rounded border border-transparent text-muted hover:border-border-token hover:text-main transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer disabled:opacity-50"
                             >
                                 <X className="h-4 w-4" />
                             </button>
@@ -177,4 +244,10 @@ export const ConfirmDialog = ({
             )}
         </AnimatePresence>
     );
+
+    if (typeof document === 'undefined') {
+        return null;
+    }
+
+    return createPortal(content, document.body);
 };

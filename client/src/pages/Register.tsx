@@ -1,20 +1,22 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Mail, Lock, Eye, EyeOff, AlertCircle, User as UserIcon } from 'lucide-react';
+import { Mail, User as UserIcon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { extractApiError } from '../lib/api';
-import { alertVariants, pageVariants } from '../lib/motion';
+import { isValidEmail } from '../lib/colors';
+import { pageVariants } from '../lib/motion';
 import { BrandMark } from '../components/ui/BrandMark';
 import { Button } from '../components/ui/Button';
 import { Panel } from '../components/ui/Panel';
+import { PasswordField } from '../components/ui/PasswordField';
+import { StatusBanner } from '../components/ui/StatusBanner';
 import { TextField } from '../components/ui/TextField';
 
 const Register = () => {
     const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
-    const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
 
@@ -32,12 +34,20 @@ const Register = () => {
             setError('Enter your full name.');
             return;
         }
-        if (!trimmedEmail) {
-            setError('Enter a valid email address.');
+        if (trimmedName.length > 80) {
+            setError('Full name must be 80 characters or fewer.');
+            return;
+        }
+        if (!trimmedEmail || !isValidEmail(trimmedEmail)) {
+            setError('Please enter a valid email address.');
             return;
         }
         if (password.length < 6) {
             setError('Password must be at least 6 characters.');
+            return;
+        }
+        if (password.length > 128) {
+            setError('Password must be 128 characters or fewer.');
             return;
         }
 
@@ -77,44 +87,28 @@ const Register = () => {
                         <p className="text-sm text-secondary">Start tracking your daily habits with zero clutter.</p>
                     </div>
 
-                    {/* Mode Switcher */}
-                    <div
+                    {/* Mode Navigation */}
+                    <nav
                         className="grid grid-cols-2 gap-1 rounded border-[1.5px] border-border-token bg-subtle p-1"
-                        role="tablist"
                         aria-label="Authentication mode"
                     >
                         <Link
                             to="/login"
-                            role="tab"
-                            aria-selected="false"
                             className="rounded-sm py-1.5 text-center text-xs font-semibold text-secondary hover:text-main transition-colors duration-150"
                         >
                             Sign in
                         </Link>
-                        <span
-                            role="tab"
-                            aria-selected="true"
+                        <Link
+                            to="/register"
+                            aria-current="page"
                             className="rounded-sm bg-accent py-1.5 text-center text-xs font-semibold text-on-accent"
                         >
                             Create account
-                        </span>
-                    </div>
+                        </Link>
+                    </nav>
 
                     <AnimatePresence initial={false}>
-                        {error && (
-                            <motion.div
-                                key="register-error"
-                                role="alert"
-                                variants={alertVariants}
-                                initial="initial"
-                                animate="animate"
-                                exit="exit"
-                                className="rounded border-[1.5px] border-danger bg-danger-bg px-3.5 py-2.5 flex items-center gap-2.5 text-danger-text"
-                            >
-                                <AlertCircle className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                                <span className="text-sm">{error}</span>
-                            </motion.div>
-                        )}
+                        {error && <StatusBanner key="register-error" type="error" message={error} compact />}
                     </AnimatePresence>
 
                     <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
@@ -123,6 +117,7 @@ const Register = () => {
                             type="text"
                             autoComplete="name"
                             required
+                            maxLength={80}
                             placeholder="Alex Rivera"
                             value={fullName}
                             onChange={(e) => setFullName(e.target.value)}
@@ -141,40 +136,14 @@ const Register = () => {
                             leadingIcon={<Mail className="h-[18px] w-[18px]" />}
                         />
 
-                        <TextField
+                        <PasswordField
                             label="Password"
-                            type={showPassword ? 'text' : 'password'}
                             autoComplete="new-password"
                             required
+                            maxLength={128}
                             placeholder="At least 6 characters"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
-                            leadingIcon={<Lock className="h-[18px] w-[18px]" />}
-                            trailingAction={
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPassword((prev) => !prev)}
-                                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                                    className="flex h-7 w-7 items-center justify-center rounded-sm text-muted hover:text-main transition-colors duration-150 cursor-pointer"
-                                >
-                                    <AnimatePresence mode="wait" initial={false}>
-                                        <motion.span
-                                            key={showPassword ? 'hide' : 'show'}
-                                            initial={{ opacity: 0, scale: 0.85 }}
-                                            animate={{ opacity: 1, scale: 1 }}
-                                            exit={{ opacity: 0, scale: 0.85 }}
-                                            transition={{ duration: 0.12, ease: 'easeOut' }}
-                                            className="flex items-center"
-                                        >
-                                            {showPassword ? (
-                                                <EyeOff className="h-[18px] w-[18px]" />
-                                            ) : (
-                                                <Eye className="h-[18px] w-[18px]" />
-                                            )}
-                                        </motion.span>
-                                    </AnimatePresence>
-                                </button>
-                            }
                         />
 
                         <Button type="submit" loading={submitting} className="mt-2 w-full py-2.5">

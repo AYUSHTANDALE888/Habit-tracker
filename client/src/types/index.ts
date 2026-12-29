@@ -39,6 +39,12 @@ export interface LedgerSummary {
     habits: HabitLedgerItem[];
 }
 
+export interface ToggleCompletionResponse {
+    completed: boolean;
+    date: string;
+    habitSummary?: HabitLedgerItem;
+}
+
 export interface HabitStats {
     totalCompletions: number;
     currentStreak: number;
@@ -51,12 +57,23 @@ export interface DailyActivityPoint {
     count: number;
 }
 
+export interface RangeConsistencyMetrics {
+    completions: number;
+    possible: number;
+    consistency: number;
+}
+
 export interface AnalyticsOverview {
     today: string;
     activeHabits: number;
     totalCompletions: number;
     allTimeCompletions?: number;
     focusScore: number;
+    rangeMetrics?: {
+        7: RangeConsistencyMetrics;
+        14: RangeConsistencyMetrics;
+        30: RangeConsistencyMetrics;
+    };
     recentActivity: DailyActivityPoint[];
     heatmapData: Record<string, number>;
 }

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import api from '../lib/api';
+import api, { setUnauthorizedHandler } from '../lib/api';
+import { clearQueryCache, setCacheUserScope } from '../lib/queryCache';
 import type { User } from '../types';
 
 interface LoginCredentials {
@@ -27,6 +28,9 @@ interface ChangePasswordPayload {
 interface AuthContextType {
     user: User | null;
     loading: boolean;
+    loggingOut: boolean;
+    sessionNotice: string | null;
+    clearSessionNotice: () => void;
     login: (data: LoginCredentials) => Promise<void>;
     register: (data: RegisterPayload) => Promise<void>;
     logout: () => Promise<void>;
@@ -39,6 +43,25 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
+    const [loggingOut, setLoggingOut] = useState(false);
+    const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+
+    const clearSessionNotice = useCallback(() => {
+        setSessionNotice(null);
+    }, []);
+
+    useEffect(() => {
+        setCacheUserScope(user?.id ?? null);
+    }, [user?.id]);
+
+    useEffect(() => {
+        setUnauthorizedHandler(() => {
+            clearQueryCache();
+            setUser(null);
+            setSessionNotice('Your session expired or was revoked. Please sign in again.');
+        });
+        return () => setUnauthorizedHandler(null);
+    }, []);
 
     useEffect(() => {
         let active = true;
@@ -46,10 +69,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             try {
                 const res = await api.get<{ user: User }>('/auth/me');
                 if (active) {
+                    setCacheUserScope(res.data.user.id);
                     setUser(res.data.user);
                 }
             } catch {
                 if (active) {
+                    clearQueryCache();
                     setUser(null);
                 }
             } finally {
@@ -58,7 +83,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 }
             }
         };
-        checkAuth();
+        void checkAuth();
         return () => {
             active = false;
         };
@@ -66,11 +91,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const login = useCallback(async (data: LoginCredentials) => {
         const res = await api.post<{ user: User }>('/auth/login', data);
+        setSessionNotice(null);
+        setCacheUserScope(res.data.user.id);
         setUser(res.data.user);
     }, []);
 
     const register = useCallback(async (data: RegisterPayload) => {
         const res = await api.post<{ user: User }>('/auth/register', data);
+        setSessionNotice(null);
+        setCacheUserScope(res.data.user.id);
         setUser(res.data.user);
     }, []);
 
@@ -84,15 +113,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }, []);
 
     const logout = useCallback(async () => {
+        if (loggingOut) return;
+        setLoggingOut(true);
         try {
             await api.post('/auth/logout');
         } finally {
+            clearQueryCache();
+            setSessionNotice(null);
             setUser(null);
+            setLoggingOut(false);
         }
-    }, []);
+    }, [loggingOut]);
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, register, logout, updateProfile, changePassword }}>
+        <AuthContext.Provider
+            value={{
+                user,
+                loading,
+                loggingOut,
+                sessionNotice,
+                clearSessionNotice,
+                login,
+                register,
+                logout,
+                updateProfile,
+                changePassword,
+            }}
+        >
             {children}
         </AuthContext.Provider>
     );

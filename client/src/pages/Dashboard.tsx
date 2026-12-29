@@ -6,30 +6,99 @@ import { format } from 'date-fns';
 import clsx from 'clsx';
 import { useAuth } from '../context/AuthContext';
 import api, { extractApiError } from '../lib/api';
-import { formatHeaderDateLabel, parseDateOnlyLocal, toLocalDateString } from '../lib/dates';
+import { HABIT_COLORS } from '../lib/colors';
+import {
+    formatHeaderDateLabel,
+    getClientTzOffsetParam,
+    parseDateOnlyLocal,
+} from '../lib/dates';
 import { alertVariants, collapseVariants, listRowVariants } from '../lib/motion';
-import type { Habit, LedgerSummary } from '../types';
+import {
+    getCachedValue,
+    invalidateAllHabitCaches,
+    invalidateHabitAnalyticsCaches,
+    setCachedValue,
+} from '../lib/queryCache';
+import { useTodayString } from '../lib/useToday';
+import type {
+    Habit,
+    HabitLedgerItem,
+    LedgerSummary,
+    ToggleCompletionResponse,
+} from '../types';
 import { AnimatedNumber } from '../components/ui/AnimatedNumber';
 import { Button } from '../components/ui/Button';
 import { CheckmarkDraw } from '../components/ui/CheckmarkDraw';
+import { ColorSwatchPicker } from '../components/ui/ColorSwatchPicker';
+import { HabitIcon } from '../components/ui/HabitIcon';
 import { MetricCard } from '../components/ui/MetricCard';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
 import { EmptyState, ErrorBanner, LoadingState } from '../components/ui/StateViews';
 
-const ACCENT_COLORS = [
-    { name: 'Muted Teal', value: '#388186' },
-    { name: 'Charcoal', value: '#292929' },
-    { name: 'Soft Mint', value: '#A5E9E1' },
-    { name: 'Deep Teal', value: '#2D6B70' },
-    { name: 'Graphite', value: '#595959' },
-];
+function buildCreationDateMap(habits: Habit[], todayStr: string): Map<string, string> {
+    const map = new Map<string, string>();
+    for (const h of habits) {
+        const d = format(new Date(h.createdAt), 'yyyy-MM-dd');
+        map.set(h.id, d > todayStr ? todayStr : d);
+    }
+    return map;
+}
+
+function recalculateLedgerMetrics(
+    prev: LedgerSummary,
+    updatedHabit: HabitLedgerItem,
+    habits: Habit[]
+): LedgerSummary {
+    const nextHabits = prev.habits.map((item) =>
+        item.habitId === updatedHabit.habitId ? updatedHabit : item
+    );
+    const completedToday = nextHabits.filter((h) => h.completedToday).length;
+    const bestActiveStreak = nextHabits.reduce((max, h) => Math.max(max, h.currentStreak), 0);
+    const createdMap = buildCreationDateMap(habits, prev.today);
+
+    let done7 = 0;
+    let possible7 = 0;
+    for (const item of nextHabits) {
+        const createdStr = createdMap.get(item.habitId);
+        const rangeStart = item.last7Days[0]?.date;
+        if (createdStr && rangeStart && createdStr > prev.today) {
+            continue;
+        }
+        const eligibleDays = createdStr
+            ? item.last7Days.filter((d) => d.date >= createdStr).length
+            : item.last7Days.length;
+        possible7 += eligibleDays;
+        done7 += item.last7Days.filter((d) => d.completed).length;
+    }
+
+    return {
+        ...prev,
+        completedToday,
+        bestActiveStreak,
+        sevenDayConsistency:
+            possible7 > 0 ? Math.min(100, Math.round((done7 / possible7) * 100)) : 0,
+        habits: nextHabits,
+    };
+}
 
 const Dashboard = () => {
     const { user } = useAuth();
-    const [habits, setHabits] = useState<Habit[]>([]);
-    const [ledger, setLedger] = useState<LedgerSummary | null>(null);
-    const [loading, setLoading] = useState(true);
+    const todayStr = useTodayString();
+    const todayDate = parseDateOnlyLocal(todayStr);
+
+    const habitsCacheKey = 'habits:active';
+    const ledgerCacheKey = `ledger:${todayStr}`;
+
+    const [habits, setHabits] = useState<Habit[]>(
+        () => getCachedValue<Habit[]>(habitsCacheKey) ?? []
+    );
+    const [ledger, setLedger] = useState<LedgerSummary | null>(
+        () => getCachedValue<LedgerSummary>(ledgerCacheKey) ?? null
+    );
+    const [loading, setLoading] = useState(
+        () => !getCachedValue(habitsCacheKey) || !getCachedValue(ledgerCacheKey)
+    );
     const [error, setError] = useState('');
     const [actionError, setActionError] = useState('');
     const [savedIndicator, setSavedIndicator] = useState(false);
@@ -38,25 +107,32 @@ const Dashboard = () => {
     // Quick-add form state
     const [showQuickAdd, setShowQuickAdd] = useState(false);
     const [newHabitName, setNewHabitName] = useState('');
-    const [newHabitColor, setNewHabitColor] = useState(ACCENT_COLORS[0].value);
+    const [newHabitColor, setNewHabitColor] = useState<string>(HABIT_COLORS[0].value);
     const [creating, setCreating] = useState(false);
     const [createError, setCreateError] = useState('');
     const [togglingIds, setTogglingIds] = useState<Record<string, boolean>>({});
     const quickAddInputRef = useRef<HTMLInputElement>(null);
 
-    const today = new Date();
-    const todayStr = toLocalDateString(today);
     const firstName = user?.fullName?.trim().split(/\s+/)[0] || user?.email || 'there';
 
     const fetchDashboard = useCallback(async () => {
+        const hKey = 'habits:active';
+        const lKey = `ledger:${todayStr}`;
+        const hasCache = Boolean(getCachedValue(hKey) && getCachedValue(lKey));
         try {
             setError('');
+            if (!hasCache) {
+                setLoading(true);
+            }
+            const tzOffset = getClientTzOffsetParam();
             const [habitsRes, ledgerRes] = await Promise.all([
                 api.get<Habit[]>('/habits'),
-                api.get<LedgerSummary>(`/analytics/ledger?today=${todayStr}`),
+                api.get<LedgerSummary>(`/analytics/ledger?today=${todayStr}&tzOffset=${tzOffset}`),
             ]);
             setHabits(habitsRes.data);
             setLedger(ledgerRes.data);
+            setCachedValue(hKey, habitsRes.data);
+            setCachedValue(lKey, ledgerRes.data);
         } catch (err) {
             setError(extractApiError(err, 'Unable to load today’s ledger.'));
         } finally {
@@ -109,6 +185,7 @@ const Dashboard = () => {
             });
             setNewHabitName('');
             setShowQuickAdd(false);
+            invalidateAllHabitCaches();
             await fetchDashboard();
         } catch (err) {
             setCreateError(extractApiError(err, 'Failed to create habit.'));
@@ -120,51 +197,58 @@ const Dashboard = () => {
     const handleToggleHabit = async (habitId: string) => {
         if (!ledger || togglingIds[habitId]) return;
 
+        const existingItem = ledger.habits.find((h) => h.habitId === habitId);
+        if (!existingItem) return;
+
         setActionError('');
-        const previousLedger = ledger;
+        const nextDone = !existingItem.completedToday;
+        const optimisticItem: HabitLedgerItem = {
+            ...existingItem,
+            completedToday: nextDone,
+            currentStreak: nextDone
+                ? existingItem.currentStreak + 1
+                : Math.max(0, existingItem.currentStreak - 1),
+            last7Days: existingItem.last7Days.map((d, idx) =>
+                idx === existingItem.last7Days.length - 1 ? { ...d, completed: nextDone } : d
+            ),
+        };
 
-        const nextHabits = ledger.habits.map((item) => {
-            if (item.habitId !== habitId) return item;
-            const nextDone = !item.completedToday;
-            const nextStreak = nextDone
-                ? item.currentStreak + 1
-                : Math.max(0, item.currentStreak - 1);
-            const nextLast7 = item.last7Days.map((d, idx) =>
-                idx === item.last7Days.length - 1 ? { ...d, completed: nextDone } : d
-            );
-            return {
-                ...item,
-                completedToday: nextDone,
-                currentStreak: nextStreak,
-                last7Days: nextLast7,
-            };
-        });
-
-        const nextCompletedToday = nextHabits.filter((h) => h.completedToday).length;
-        const nextBestStreak = nextHabits.reduce((max, h) => Math.max(max, h.currentStreak), 0);
-        const totalLast7 = nextHabits.reduce(
-            (sum, h) => sum + h.last7Days.filter((d) => d.completed).length,
-            0
-        );
-        const totalPossible = nextHabits.length * 7;
-
-        setLedger({
-            ...ledger,
-            completedToday: nextCompletedToday,
-            bestActiveStreak: nextBestStreak,
-            sevenDayConsistency: totalPossible > 0 ? Math.round((totalLast7 / totalPossible) * 100) : 0,
-            habits: nextHabits,
+        setLedger((prev) => {
+            if (!prev) return prev;
+            const next = recalculateLedgerMetrics(prev, optimisticItem, habits);
+            setCachedValue(`ledger:${todayStr}`, next);
+            return next;
         });
 
         setTogglingIds((prev) => ({ ...prev, [habitId]: true }));
 
         try {
-            await api.post('/completions/toggle', { habitId, date: todayStr });
-            const ledgerRes = await api.get<LedgerSummary>(`/analytics/ledger?today=${todayStr}`);
-            setLedger(ledgerRes.data);
+            const res = await api.post<ToggleCompletionResponse>('/completions/toggle', {
+                habitId,
+                date: todayStr,
+                today: todayStr,
+            });
+
+            if (res.data.habitSummary) {
+                const authoritative = res.data.habitSummary;
+                setLedger((prev) => {
+                    if (!prev) return prev;
+                    const next = recalculateLedgerMetrics(prev, authoritative, habits);
+                    setCachedValue(`ledger:${todayStr}`, next);
+                    return next;
+                });
+            }
+
+            invalidateHabitAnalyticsCaches(habitId);
             pulseSavedIndicator();
         } catch (err) {
-            setLedger(previousLedger);
+            // Roll back ONLY this habit item without clobbering concurrent toggles on other rows
+            setLedger((prev) => {
+                if (!prev) return prev;
+                const reverted = recalculateLedgerMetrics(prev, existingItem, habits);
+                setCachedValue(`ledger:${todayStr}`, reverted);
+                return reverted;
+            });
             setActionError(extractApiError(err, 'Could not update completion. Changes were reverted.'));
         } finally {
             setTogglingIds((prev) => ({ ...prev, [habitId]: false }));
@@ -181,7 +265,7 @@ const Dashboard = () => {
     return (
         <div className="flex flex-col gap-8">
             <PageHeader
-                eyebrow={formatHeaderDateLabel(today)}
+                eyebrow={formatHeaderDateLabel(todayDate)}
                 title="Today’s ledger"
                 subtitle={`Welcome back, ${firstName}.`}
                 actions={
@@ -248,27 +332,13 @@ const Dashboard = () => {
                                 </div>
 
                                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex items-center gap-2.5">
                                         <span className="text-xs text-secondary">Marker color:</span>
-                                        <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Habit marker color">
-                                            {ACCENT_COLORS.map((swatch) => (
-                                                <button
-                                                    key={swatch.value}
-                                                    type="button"
-                                                    role="radio"
-                                                    aria-checked={newHabitColor === swatch.value}
-                                                    aria-label={swatch.name}
-                                                    onClick={() => setNewHabitColor(swatch.value)}
-                                                    className={clsx(
-                                                        'h-5 w-5 rounded-full border-2 transition-transform duration-150 cursor-pointer',
-                                                        newHabitColor === swatch.value
-                                                            ? 'border-main scale-110'
-                                                            : 'border-border-token opacity-85 hover:opacity-100'
-                                                    )}
-                                                    style={{ backgroundColor: swatch.value }}
-                                                />
-                                            ))}
-                                        </div>
+                                        <ColorSwatchPicker
+                                            value={newHabitColor}
+                                            onChange={setNewHabitColor}
+                                            label="Habit marker color"
+                                        />
                                     </div>
                                     <AnimatePresence initial={false}>
                                         {createError && (
@@ -436,26 +506,53 @@ const Dashboard = () => {
                                                         <CheckmarkDraw checked={done} className="h-4 w-4" />
                                                     </span>
 
-                                                    <div className="flex flex-col gap-0.5 min-w-0">
-                                                        <span className="truncate max-w-full">
+                                                    <div className="flex flex-col gap-1 min-w-0">
+                                                        <div className="flex items-center gap-2 min-w-0">
                                                             <span
-                                                                data-completed={done ? 'true' : 'false'}
-                                                                className={clsx(
-                                                                    'habit-title-strike text-base font-semibold',
-                                                                    done ? 'text-secondary' : 'text-main'
-                                                                )}
-                                                            >
-                                                                {habit.name}
+                                                                className="h-2.5 w-2.5 rounded-full shrink-0 border border-border-token"
+                                                                style={{ backgroundColor: habit.color || '#388186' }}
+                                                                aria-hidden="true"
+                                                            />
+                                                            <HabitIcon icon={habit.icon} className="h-3.5 w-3.5 text-secondary shrink-0" />
+                                                            <span className="truncate max-w-full">
+                                                                <span
+                                                                    data-completed={done ? 'true' : 'false'}
+                                                                    className={clsx(
+                                                                        'habit-title-strike text-base font-semibold',
+                                                                        done ? 'text-secondary' : 'text-main'
+                                                                    )}
+                                                                >
+                                                                    {habit.name}
+                                                                </span>
                                                             </span>
-                                                        </span>
-                                                        <span className="font-mono text-xs text-muted tabular-nums">
-                                                            <AnimatedNumber value={streak} />d streak
-                                                        </span>
+                                                        </div>
+
+                                                        <div className="flex flex-wrap items-center gap-3">
+                                                            <span className="font-mono text-xs text-muted tabular-nums">
+                                                                <AnimatedNumber value={streak} />d streak
+                                                            </span>
+
+                                                            {/* Mobile compact 7-day completion dots */}
+                                                            <div
+                                                                className="flex sm:hidden items-center gap-1"
+                                                                aria-hidden="true"
+                                                            >
+                                                                {last7.map((day) => (
+                                                                    <span
+                                                                        key={day.date}
+                                                                        className={clsx(
+                                                                            'h-2 w-2 rounded-full transition-[background-color,transform] duration-180 ease-out',
+                                                                            day.completed ? 'bg-mint-surface' : 'bg-border-token'
+                                                                        )}
+                                                                    />
+                                                                ))}
+                                                            </div>
+                                                        </div>
                                                     </div>
                                                 </button>
 
                                                 <div className="flex items-center gap-3 shrink-0">
-                                                    {/* 7-day completion dots */}
+                                                    {/* Desktop 7-day completion dots */}
                                                     <div
                                                         className="hidden sm:flex items-center gap-1.5"
                                                         aria-label={`Last 7 days for ${habit.name}`}

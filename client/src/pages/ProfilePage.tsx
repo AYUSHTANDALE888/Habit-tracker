@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
     CheckCircle2,
-    AlertCircle,
     PlusCircle,
     Flame,
     CheckCheck,
@@ -15,8 +14,10 @@ import {
 import { format } from 'date-fns';
 import { useAuth } from '../context/AuthContext';
 import api, { extractApiError } from '../lib/api';
-import { getUserInitials, parseDateOnlyLocal, toLocalDateString } from '../lib/dates';
-import { alertVariants, collapseVariants, MOTION_DURATION, MOTION_EASE } from '../lib/motion';
+import { getClientTzOffsetParam, getUserInitials, parseDateOnlyLocal } from '../lib/dates';
+import { collapseVariants, MOTION_DURATION, MOTION_EASE } from '../lib/motion';
+import { getCachedValue, setCachedValue } from '../lib/queryCache';
+import { useTodayString } from '../lib/useToday';
 import type { ProfileActivityResponse } from '../types';
 import { AnimatedNumber } from '../components/ui/AnimatedNumber';
 import { Button } from '../components/ui/Button';
@@ -24,14 +25,19 @@ import { MetricCard } from '../components/ui/MetricCard';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Panel } from '../components/ui/Panel';
 import { ErrorBanner, LoadingState } from '../components/ui/StateViews';
+import { StatusBanner } from '../components/ui/StatusBanner';
 import { TextField } from '../components/ui/TextField';
 
 const ProfilePage = () => {
     const { user, updateProfile } = useAuth();
+    const todayStr = useTodayString();
+    const cacheKey = `profile:${todayStr}`;
 
     // Activity & timeline state
-    const [activity, setActivity] = useState<ProfileActivityResponse | null>(null);
-    const [activityLoading, setActivityLoading] = useState(true);
+    const [activity, setActivity] = useState<ProfileActivityResponse | null>(
+        () => getCachedValue<ProfileActivityResponse>(cacheKey) ?? null
+    );
+    const [activityLoading, setActivityLoading] = useState(() => !getCachedValue(cacheKey));
     const [activityError, setActivityError] = useState('');
 
     // Avatar load fallback
@@ -39,20 +45,27 @@ const ProfilePage = () => {
 
     // Profile editing state
     const [isEditing, setIsEditing] = useState(false);
+    const [shouldFocusName, setShouldFocusName] = useState(false);
     const [fullNameInput, setFullNameInput] = useState(user?.fullName || '');
     const [savingProfile, setSavingProfile] = useState(false);
     const [profileStatus, setProfileStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
     const nameInputRef = useRef<HTMLInputElement>(null);
     const overviewSectionRef = useRef<HTMLDivElement>(null);
 
-    const todayStr = toLocalDateString(new Date());
-
     const fetchProfileActivity = useCallback(async () => {
+        const key = `profile:${todayStr}`;
+        const hasCache = Boolean(getCachedValue<ProfileActivityResponse>(key));
         try {
             setActivityError('');
-            setActivityLoading(true);
-            const res = await api.get<ProfileActivityResponse>(`/analytics/profile?today=${todayStr}`);
+            if (!hasCache) {
+                setActivityLoading(true);
+            }
+            const tzOffset = getClientTzOffsetParam();
+            const res = await api.get<ProfileActivityResponse>(
+                `/analytics/profile?today=${todayStr}&tzOffset=${tzOffset}`
+            );
             setActivity(res.data);
+            setCachedValue(key, res.data);
         } catch (err) {
             setActivityError(extractApiError(err, 'Unable to load your HabitFlow activity.'));
         } finally {
@@ -76,10 +89,8 @@ const ProfilePage = () => {
         setProfileStatus(null);
         setFullNameInput(user?.fullName || '');
         setIsEditing(true);
+        setShouldFocusName(true);
         overviewSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        window.setTimeout(() => {
-            nameInputRef.current?.focus();
-        }, 120);
     };
 
     const handleSaveProfile = async (e: React.FormEvent) => {
@@ -100,6 +111,7 @@ const ProfilePage = () => {
             setSavingProfile(true);
             await updateProfile({ fullName: trimmed });
             setIsEditing(false);
+            setShouldFocusName(false);
             setProfileStatus({ type: 'success', text: 'Profile updated.' });
         } catch (err) {
             setProfileStatus({ type: 'error', text: extractApiError(err, 'Unable to update profile.') });
@@ -179,6 +191,7 @@ const ProfilePage = () => {
                             onClick={() => {
                                 if (isEditing) {
                                     setIsEditing(false);
+                                    setShouldFocusName(false);
                                     setFullNameInput(user?.fullName || '');
                                     setProfileStatus(null);
                                 } else {
@@ -194,26 +207,12 @@ const ProfilePage = () => {
 
                     <AnimatePresence initial={false}>
                         {profileStatus && (
-                            <motion.div
+                            <StatusBanner
                                 key="profile-status"
-                                role="status"
-                                variants={alertVariants}
-                                initial="initial"
-                                animate="animate"
-                                exit="exit"
-                                className={
-                                    profileStatus.type === 'success'
-                                        ? 'rounded border-[1.5px] border-border-token bg-subtle px-4 py-2.5 flex items-center gap-2.5 text-main'
-                                        : 'rounded border-[1.5px] border-danger bg-danger-bg px-4 py-2.5 flex items-center gap-2.5 text-danger-text'
-                                }
-                            >
-                                {profileStatus.type === 'success' ? (
-                                    <CheckCircle2 className="h-[18px] w-[18px] text-mint-text shrink-0" aria-hidden="true" />
-                                ) : (
-                                    <AlertCircle className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                                )}
-                                <span className="text-sm font-medium">{profileStatus.text}</span>
-                            </motion.div>
+                                type={profileStatus.type}
+                                message={profileStatus.text}
+                                compact
+                            />
                         )}
                     </AnimatePresence>
 
@@ -225,6 +224,12 @@ const ProfilePage = () => {
                                 initial="initial"
                                 animate="animate"
                                 exit="exit"
+                                onAnimationComplete={() => {
+                                    if (shouldFocusName) {
+                                        nameInputRef.current?.focus();
+                                        setShouldFocusName(false);
+                                    }
+                                }}
                                 className="overflow-hidden"
                             >
                                 <form
@@ -264,6 +269,7 @@ const ProfilePage = () => {
                                                 disabled={savingProfile}
                                                 onClick={() => {
                                                     setIsEditing(false);
+                                                    setShouldFocusName(false);
                                                     setFullNameInput(user?.fullName || '');
                                                     setProfileStatus(null);
                                                 }}

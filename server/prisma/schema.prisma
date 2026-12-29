@@ -8,36 +8,53 @@ datasource db {
 }
 
 model User {
-  id             String       @id @default(uuid())
-  email          String       @unique
-  passwordHash   String
-  fullName       String?
-  avatarUrl      String?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  subscriptionTier String     @default("free") // "free" or "premium"
-  habits         Habit[]
-  completions    Completion[]
+  id               String       @id @default(uuid())
+  email            String       @unique
+  passwordHash     String
+  fullName         String?
+  avatarUrl        String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  subscriptionTier String       @default("free") // "free" or "premium"
+  tokenVersion     Int          @default(0)
+  habits           Habit[]
+  completions      Completion[]
+  sessions         Session[]
+}
+
+model Session {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenVersion Int
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model Habit {
   id          String       @id @default(uuid())
   userId      String
-  user        User         @relation(fields: [userId], references: [id])
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   name        String
   icon        String?
   color       String?
   createdAt   DateTime     @default(now())
   isActive    Boolean      @default(true)
   completions Completion[]
+
+  @@index([userId, isActive])
 }
 
 model Completion {
   id          String   @id @default(uuid())
   habitId     String
-  habit       Habit    @relation(fields: [habitId], references: [id])
+  habit       Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
   userId      String
-  user        User     @relation(fields: [userId], references: [id])
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   completedAt DateTime @default(now())
   date        DateTime // Store as YYYY-MM-DD 00:00:00
 

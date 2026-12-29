@@ -1,24 +1,27 @@
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { Suspense, lazy } from 'react';
 import type { ReactNode } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import Layout from './components/Layout';
-import Login from './pages/Login';
-import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
-import HabitsPage from './pages/HabitsPage';
-import StatsPage from './pages/StatsPage';
-import SettingsPage from './pages/SettingsPage';
-import ProfilePage from './pages/ProfilePage';
-import HabitAnalytics from './pages/HabitAnalytics';
-import WorkforcePage from './pages/WorkforcePage';
+import { ErrorBoundary } from './components/ui/ErrorBoundary';
 
-const SessionSplash = () => (
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const HabitsPage = lazy(() => import('./pages/HabitsPage'));
+const HabitAnalytics = lazy(() => import('./pages/HabitAnalytics'));
+const StatsPage = lazy(() => import('./pages/StatsPage'));
+const WorkforcePage = lazy(() => import('./pages/WorkforcePage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+
+const SessionSplash = ({ label = 'Checking session…' }: { label?: string }) => (
     <div className="flex min-h-screen items-center justify-center bg-page px-6">
         <div className="flex items-center gap-3 rounded-md border-[1.5px] border-border-token bg-card px-5 py-3.5">
             <span className="h-2.5 w-2.5 rounded-full bg-accent" aria-hidden="true" />
-            <span className="font-mono text-xs text-muted uppercase tracking-wider">Checking session…</span>
+            <span className="font-mono text-xs text-muted uppercase tracking-wider">{label}</span>
         </div>
     </div>
 );
@@ -43,51 +46,55 @@ const PublicOnlyRoute = ({ children }: { children: ReactNode }) => {
 
 function App() {
     return (
-        <MotionConfig reducedMotion="user">
-            <Router>
-                <AuthProvider>
-                    <ThemeProvider>
-                        <Routes>
-                            <Route
-                                path="/login"
-                                element={
-                                    <PublicOnlyRoute>
-                                        <Login />
-                                    </PublicOnlyRoute>
-                                }
-                            />
-                            <Route
-                                path="/register"
-                                element={
-                                    <PublicOnlyRoute>
-                                        <Register />
-                                    </PublicOnlyRoute>
-                                }
-                            />
+        <ErrorBoundary>
+            <MotionConfig reducedMotion="user">
+                <Router>
+                    <AuthProvider>
+                        <ThemeProvider>
+                            <Suspense fallback={<SessionSplash label="Loading HabitFlow…" />}>
+                                <Routes>
+                                    <Route
+                                        path="/login"
+                                        element={
+                                            <PublicOnlyRoute>
+                                                <Login />
+                                            </PublicOnlyRoute>
+                                        }
+                                    />
+                                    <Route
+                                        path="/register"
+                                        element={
+                                            <PublicOnlyRoute>
+                                                <Register />
+                                            </PublicOnlyRoute>
+                                        }
+                                    />
 
-                            <Route
-                                path="/"
-                                element={
-                                    <ProtectedRoute>
-                                        <Layout />
-                                    </ProtectedRoute>
-                                }
-                            >
-                                <Route index element={<Dashboard />} />
-                                <Route path="habits" element={<HabitsPage />} />
-                                <Route path="habits/:id" element={<HabitAnalytics />} />
-                                <Route path="stats" element={<StatsPage />} />
-                                <Route path="board" element={<WorkforcePage />} />
-                                <Route path="settings" element={<SettingsPage />} />
-                                <Route path="profile" element={<ProfilePage />} />
-                            </Route>
+                                    <Route
+                                        path="/"
+                                        element={
+                                            <ProtectedRoute>
+                                                <Layout />
+                                            </ProtectedRoute>
+                                        }
+                                    >
+                                        <Route index element={<Dashboard />} />
+                                        <Route path="habits" element={<HabitsPage />} />
+                                        <Route path="habits/:id" element={<HabitAnalytics />} />
+                                        <Route path="stats" element={<StatsPage />} />
+                                        <Route path="board" element={<WorkforcePage />} />
+                                        <Route path="settings" element={<SettingsPage />} />
+                                        <Route path="profile" element={<ProfilePage />} />
+                                    </Route>
 
-                            <Route path="*" element={<Navigate to="/" replace />} />
-                        </Routes>
-                    </ThemeProvider>
-                </AuthProvider>
-            </Router>
-        </MotionConfig>
+                                    <Route path="*" element={<Navigate to="/" replace />} />
+                                </Routes>
+                            </Suspense>
+                        </ThemeProvider>
+                    </AuthProvider>
+                </Router>
+            </MotionConfig>
+        </ErrorBoundary>
     );
 }
 

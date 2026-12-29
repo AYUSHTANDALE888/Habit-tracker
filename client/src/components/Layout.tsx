@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import {
@@ -8,6 +8,7 @@ import {
     CalendarRange,
     SlidersHorizontal,
     LogOut,
+    Loader2,
     Moon,
     Sun,
     Menu,
@@ -20,6 +21,7 @@ import { useTheme } from '../context/ThemeContext';
 import { getUserInitials } from '../lib/dates';
 import { collapseVariants, NAV_PILL_TRANSITION, pageVariants } from '../lib/motion';
 import { BrandMark } from './ui/BrandMark';
+import { LoadingState } from './ui/StateViews';
 
 const NAV_ITEMS = [
     { name: 'Dashboard', href: '/', icon: CalendarDays },
@@ -30,7 +32,7 @@ const NAV_ITEMS = [
 ];
 
 const Layout = () => {
-    const { user, logout } = useAuth();
+    const { user, logout, loggingOut } = useAuth();
     const { isDarkMode, toggleTheme } = useTheme();
     const location = useLocation();
     const [openForPath, setOpenForPath] = useState<string | null>(null);
@@ -187,11 +189,17 @@ const Layout = () => {
                         <button
                             type="button"
                             onClick={() => void logout()}
-                            aria-label="Sign out"
-                            title="Sign out"
-                            className="flex h-10 w-9 shrink-0 items-center justify-center rounded border border-transparent text-muted hover:border-border-token hover:bg-card hover:text-main transition-[background-color,border-color,color,transform] duration-150 active:translate-y-[1px] active:duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
+                            disabled={loggingOut}
+                            aria-busy={loggingOut || undefined}
+                            aria-label={loggingOut ? 'Signing out' : 'Sign out'}
+                            title={loggingOut ? 'Signing out…' : 'Sign out'}
+                            className="flex h-10 w-9 shrink-0 items-center justify-center rounded border border-transparent text-muted hover:border-border-token hover:bg-card hover:text-main transition-[background-color,border-color,color,transform] duration-150 active:translate-y-[1px] active:duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                         >
-                            <LogOut className="h-4 w-4" aria-hidden="true" />
+                            {loggingOut ? (
+                                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                            ) : (
+                                <LogOut className="h-4 w-4" aria-hidden="true" />
+                            )}
                         </button>
                     </div>
                 </div>
@@ -306,14 +314,20 @@ const Layout = () => {
                                     </Link>
                                     <button
                                         type="button"
+                                        disabled={loggingOut}
+                                        aria-busy={loggingOut || undefined}
                                         onClick={() => {
                                             setOpenForPath(null);
                                             void logout();
                                         }}
-                                        className="inline-flex items-center gap-1.5 rounded border-[1.5px] border-danger bg-danger-bg px-3 py-2 text-xs font-semibold text-danger-text transition-transform duration-100 active:translate-y-[1px] shrink-0 cursor-pointer"
+                                        className="inline-flex items-center gap-1.5 rounded border-[1.5px] border-danger bg-danger-bg px-3 py-2 text-xs font-semibold text-danger-text transition-transform duration-100 active:translate-y-[1px] shrink-0 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                                     >
-                                        <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                                        <span>Sign out</span>
+                                        {loggingOut ? (
+                                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                        ) : (
+                                            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                                        )}
+                                        <span>{loggingOut ? 'Signing out…' : 'Sign out'}</span>
                                     </button>
                                 </div>
                             </div>
@@ -323,15 +337,17 @@ const Layout = () => {
             </header>
 
             {/* Main Content with Subtle Route Page Transitions */}
-            <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 md:px-10 md:py-10">
+            <main className="flex-1 min-w-0 overflow-x-clip px-4 py-6 sm:px-6 md:px-10 md:py-10">
                 <motion.div
                     key={location.pathname}
                     variants={pageVariants}
                     initial="initial"
                     animate="animate"
-                    className="mx-auto max-w-[920px]"
+                    className="mx-auto w-full min-w-0 max-w-[920px]"
                 >
-                    <Outlet />
+                    <Suspense fallback={<LoadingState label="Loading page…" />}>
+                        <Outlet />
+                    </Suspense>
                 </motion.div>
             </main>
         </div>

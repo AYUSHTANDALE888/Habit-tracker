@@ -1,5 +1,9 @@
 node_modules
-# Keep environment variables out of version control
+# Keep environment variables and local SQLite files out of version control
 .env
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
 
 /src/generated/prisma

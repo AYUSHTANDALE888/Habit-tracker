@@ -6,10 +6,13 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 
 import { format, subDays, eachDayOfInterval } from 'date-fns';
 import clsx from 'clsx';
 import api, { extractApiError } from '../lib/api';
-import { toLocalDateString } from '../lib/dates';
+import { getClientTzOffsetParam, parseDateOnlyLocal } from '../lib/dates';
 import { MOTION_DURATION } from '../lib/motion';
+import { getCachedValue, setCachedValue } from '../lib/queryCache';
+import { useTodayString } from '../lib/useToday';
 import type { Habit, HabitStats } from '../types';
 import { AnimatedNumber } from '../components/ui/AnimatedNumber';
+import { HabitIcon } from '../components/ui/HabitIcon';
 import { MetricCard } from '../components/ui/MetricCard';
 import { Panel } from '../components/ui/Panel';
 import { EmptyState, ErrorBanner, LoadingState } from '../components/ui/StateViews';
@@ -19,6 +22,12 @@ interface HabitTooltipPayloadItem {
     payload?: {
         fullLabel?: string;
     };
+}
+
+interface CachedHabitAnalytics {
+    habit: Habit;
+    stats: HabitStats;
+    heatmapData: Record<string, number>;
 }
 
 const HabitChartTooltip = ({
@@ -45,33 +54,49 @@ const HabitChartTooltip = ({
 const HabitAnalytics = () => {
     const { id } = useParams<{ id: string }>();
     const prefersReducedMotion = useReducedMotion();
-    const [habit, setHabit] = useState<Habit | null>(null);
-    const [stats, setStats] = useState<HabitStats | null>(null);
-    const [heatmapData, setHeatmapData] = useState<Record<string, number>>({});
-    const [loading, setLoading] = useState(true);
+    const todayStr = useTodayString();
+    const today = parseDateOnlyLocal(todayStr);
+
+    const cacheKey = id ? `habit:${id}:${todayStr}` : '';
+    const cached = cacheKey ? getCachedValue<CachedHabitAnalytics>(cacheKey) : undefined;
+
+    const [habit, setHabit] = useState<Habit | null>(() => cached?.habit ?? null);
+    const [stats, setStats] = useState<HabitStats | null>(() => cached?.stats ?? null);
+    const [heatmapData, setHeatmapData] = useState<Record<string, number>>(
+        () => cached?.heatmapData ?? {}
+    );
+    const [loading, setLoading] = useState(() => !cached);
     const [notFound, setNotFound] = useState(false);
     const [error, setError] = useState('');
     const [inspectedDay, setInspectedDay] = useState<{ label: string; done: boolean } | null>(null);
 
-    const todayStr = toLocalDateString(new Date());
-
     const fetchHabitAnalytics = useCallback(async () => {
         if (!id) return;
+        const key = `habit:${id}:${todayStr}`;
+        const hasCache = Boolean(getCachedValue<CachedHabitAnalytics>(key));
         try {
             setError('');
             setNotFound(false);
-            setLoading(true);
+            if (!hasCache) {
+                setLoading(true);
+            }
+            const tzOffset = getClientTzOffsetParam();
             const [habitRes, statsRes, heatmapRes] = await Promise.all([
                 api.get<Habit>(`/habits/${id}`),
-                api.get<HabitStats>(`/analytics/${id}/stats?today=${todayStr}`),
+                api.get<HabitStats>(`/analytics/${id}/stats?today=${todayStr}&tzOffset=${tzOffset}`),
                 api.get<Record<string, number>>(`/analytics/${id}/heatmap?today=${todayStr}`),
             ]);
             setHabit(habitRes.data);
             setStats(statsRes.data);
             setHeatmapData(heatmapRes.data);
+            setCachedValue(key, {
+                habit: habitRes.data,
+                stats: statsRes.data,
+                heatmapData: heatmapRes.data,
+            });
         } catch (err: unknown) {
             const status = (err as { response?: { status?: number } })?.response?.status;
-            if (status === 404) {
+            if (status === 404 || status === 400) {
                 setNotFound(true);
             } else {
                 setError(extractApiError(err, 'Unable to load habit analytics.'));
@@ -141,7 +166,6 @@ const HabitAnalytics = () => {
         );
     }
 
-    const today = new Date();
     const last30Days = eachDayOfInterval({
         start: subDays(today, 29),
         end: today,
@@ -166,7 +190,7 @@ const HabitAnalytics = () => {
     const hasAnyCompletions = (stats?.totalCompletions ?? 0) > 0;
 
     return (
-        <div className="flex flex-col gap-8">
+        <div className="flex w-full min-w-0 flex-col gap-8">
             <header className="flex flex-col gap-3">
                 <Link
                     to="/habits"
@@ -179,6 +203,7 @@ const HabitAnalytics = () => {
                 <div className="flex flex-col gap-1.5">
                     <span className="font-mono text-[11px] font-medium text-muted uppercase tracking-[0.12em]">
                         HABIT ANALYTICS · SINCE {format(new Date(habit.createdAt), 'MMM d, yyyy').toUpperCase()}
+                        {!habit.isActive ? ' · ARCHIVED' : ''}
                     </span>
                     <div className="flex items-center gap-3">
                         <span
@@ -186,6 +211,7 @@ const HabitAnalytics = () => {
                             style={{ backgroundColor: habit.color || '#388186' }}
                             aria-hidden="true"
                         />
+                        <HabitIcon icon={habit.icon} className="h-5 w-5 text-secondary shrink-0" />
                         <h1 className="font-display text-[28px] leading-[34px] sm:text-[36px] sm:leading-[42px] font-bold tracking-[-0.02em] text-main">
                             {habit.name}
                         </h1>
@@ -311,30 +337,33 @@ const HabitAnalytics = () => {
                     </div>
                 </div>
 
-                <div className="grid grid-cols-16 gap-1.5">
-                    {last16WeeksDays.map((day) => {
-                        const dateStr = format(day, 'yyyy-MM-dd');
-                        const done = (heatmapData[dateStr] || 0) > 0;
-                        const shortDate = format(day, 'MMM d, yyyy');
-                        const label = `${shortDate}: ${done ? 'Completed' : 'Missed'}`;
+                <div className="w-full min-w-0 overflow-x-auto pb-1">
+                    <div className="grid grid-cols-16 gap-1.5 min-w-[496px]">
+                        {last16WeeksDays.map((day) => {
+                            const dateStr = format(day, 'yyyy-MM-dd');
+                            const done = (heatmapData[dateStr] || 0) > 0;
+                            const shortDate = format(day, 'MMM d, yyyy');
+                            const label = `${shortDate}: ${done ? 'Completed' : 'Missed'}`;
 
-                        return (
-                            <button
-                                key={dateStr}
-                                type="button"
-                                onMouseEnter={() => setInspectedDay({ label: shortDate, done })}
-                                onFocus={() => setInspectedDay({ label: shortDate, done })}
-                                title={label}
-                                aria-label={label}
-                                className={clsx(
-                                    'h-4 sm:h-5 rounded-sm border transition-[background-color,border-color] duration-150 hover:border-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-default',
-                                    done
-                                        ? 'bg-mint-surface border-mint-surface'
-                                        : 'bg-subtle border-border-token'
-                                )}
-                            />
-                        );
-                    })}
+                            return (
+                                <button
+                                    key={dateStr}
+                                    type="button"
+                                    onClick={() => setInspectedDay({ label: shortDate, done })}
+                                    onMouseEnter={() => setInspectedDay({ label: shortDate, done })}
+                                    onFocus={() => setInspectedDay({ label: shortDate, done })}
+                                    title={label}
+                                    aria-label={label}
+                                    className={clsx(
+                                        'relative h-6 w-full min-w-[24px] overflow-hidden rounded-sm border transition-[background-color,border-color] duration-150 hover:border-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer',
+                                        done
+                                            ? 'bg-mint-surface border-mint-surface'
+                                            : 'bg-subtle border-border-token'
+                                    )}
+                                />
+                            );
+                        })}
+                    </div>
                 </div>
             </Panel>
         </div>

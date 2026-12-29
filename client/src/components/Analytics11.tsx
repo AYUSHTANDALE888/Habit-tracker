@@ -1,38 +1,54 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { LayoutGroup, motion } from 'framer-motion';
 import { Calendar, HelpCircle } from 'lucide-react';
 import clsx from 'clsx';
 import api, { extractApiError } from '../lib/api';
+import { getClientTzOffsetParam } from '../lib/dates';
 import { NAV_PILL_TRANSITION } from '../lib/motion';
-import type { CohortRetentionResponse, HabitCohort } from '../types';
+import { getCachedValue, setCachedValue } from '../lib/queryCache';
+import { useTodayString } from '../lib/useToday';
+import type { CohortRetentionResponse } from '../types';
 import { Panel } from './ui/Panel';
 import { ErrorBanner } from './ui/StateViews';
 
 const Analytics11 = () => {
+    const todayStr = useTodayString();
+    const cacheKey = `cohort:${todayStr}`;
+    const cached = getCachedValue<CohortRetentionResponse>(cacheKey);
+
     const [interval, setInterval] = useState<'monthly' | 'weekly'>('monthly');
     const [viewMode, setViewMode] = useState<'percent' | 'count'>('percent');
-    const [monthlyCohorts, setMonthlyCohorts] = useState<HabitCohort[]>([]);
-    const [weeklyCohorts, setWeeklyCohorts] = useState<HabitCohort[]>([]);
-    const [loading, setLoading] = useState(true);
+    const [cohortData, setCohortData] = useState<CohortRetentionResponse | null>(() => cached ?? null);
+    const [loading, setLoading] = useState(() => !cached);
     const [error, setError] = useState('');
 
-    useEffect(() => {
-        const fetchCohortData = async () => {
-            try {
+    const fetchCohortData = useCallback(async () => {
+        const key = `cohort:${todayStr}`;
+        const hasCache = Boolean(getCachedValue<CohortRetentionResponse>(key));
+        try {
+            if (!hasCache) {
                 setLoading(true);
-                setError('');
-                const res = await api.get<CohortRetentionResponse>('/analytics/cohort-retention');
-                setMonthlyCohorts(res.data.monthlyCohorts || []);
-                setWeeklyCohorts(res.data.weeklyCohorts || []);
-            } catch (err) {
-                setError(extractApiError(err, 'Could not calculate habit adherence cohorts.'));
-            } finally {
-                setLoading(false);
             }
-        };
-        void fetchCohortData();
-    }, []);
+            setError('');
+            const tzOffset = getClientTzOffsetParam();
+            const res = await api.get<CohortRetentionResponse>(
+                `/analytics/cohort-retention?today=${todayStr}&tzOffset=${tzOffset}`
+            );
+            setCohortData(res.data);
+            setCachedValue(key, res.data);
+        } catch (err) {
+            setError(extractApiError(err, 'Could not calculate habit adherence cohorts.'));
+        } finally {
+            setLoading(false);
+        }
+    }, [todayStr]);
 
+    useEffect(() => {
+        void fetchCohortData();
+    }, [fetchCohortData]);
+
+    const monthlyCohorts = cohortData?.monthlyCohorts ?? [];
+    const weeklyCohorts = cohortData?.weeklyCohorts ?? [];
     const activeCohorts = interval === 'monthly' ? monthlyCohorts : weeklyCohorts;
     const maxPeriods = 8;
 
@@ -52,7 +68,7 @@ const Analytics11 = () => {
     }
 
     if (error) {
-        return <ErrorBanner message={error} />;
+        return <ErrorBanner message={error} onRetry={fetchCohortData} />;
     }
 
     return (
@@ -66,7 +82,7 @@ const Analytics11 = () => {
                 </div>
 
                 {activeCohorts.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                         <LayoutGroup id="cohort-metric-mode">
                             <div
                                 className="inline-flex rounded border-[1.5px] border-border-token bg-subtle p-1"
@@ -81,7 +97,7 @@ const Analytics11 = () => {
                                             type="button"
                                             onClick={() => setViewMode(mode)}
                                             className={clsx(
-                                                'relative rounded-sm px-2.5 py-1 text-xs font-semibold transition-colors duration-150 cursor-pointer',
+                                                'relative whitespace-nowrap rounded-sm px-2.5 py-1 text-xs font-semibold transition-colors duration-150 cursor-pointer',
                                                 selected ? 'text-on-accent' : 'text-secondary hover:text-main'
                                             )}
                                         >
@@ -116,7 +132,7 @@ const Analytics11 = () => {
                                             type="button"
                                             onClick={() => setInterval(item)}
                                             className={clsx(
-                                                'relative rounded-sm px-2.5 py-1 text-xs font-semibold transition-colors duration-150 cursor-pointer',
+                                                'relative whitespace-nowrap rounded-sm px-2.5 py-1 text-xs font-semibold transition-colors duration-150 cursor-pointer',
                                                 selected ? 'text-on-accent' : 'text-secondary hover:text-main'
                                             )}
                                         >
@@ -149,7 +165,7 @@ const Analytics11 = () => {
                 </div>
             ) : (
                 <>
-                    <div className="relative overflow-x-auto rounded border-[1.5px] border-border-token bg-page">
+                    <div className="relative w-full min-w-0 overflow-x-auto rounded border-[1.5px] border-border-token bg-page">
                         <table className="w-full border-collapse text-left text-sm">
                             <thead>
                                 <tr className="bg-subtle border-b-[1.5px] border-border-token">

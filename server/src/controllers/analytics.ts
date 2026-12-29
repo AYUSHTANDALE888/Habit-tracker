@@ -1,18 +1,26 @@
-import { Response } from 'express';
-import { format, startOfMonth, startOfWeek, differenceInCalendarMonths, differenceInCalendarWeeks } from 'date-fns';
+import { Request, Response } from 'express';
+import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { AuthRequest } from '../middleware/auth';
 import {
     addDaysDateOnly,
     computeStreaksFromDateStrings,
     diffCalendarDaysInclusive,
+    formatMonthYearUTC,
+    formatWeekCohortLabelUTC,
     getLocalTodayString,
+    getMondayOfWeekDateOnly,
+    getMonthIndex,
     getStartOfMonthDateOnly,
     getStartOfYearDateOnly,
     isValidDateOnly,
     parseDateOnlyUTC,
+    parseTzOffsetParam,
+    toClientDateOnlyString,
     toDateOnlyString,
 } from '../lib/dates';
+
+const uuidParamSchema = z.string().uuid('Invalid habit ID');
 
 function resolveTodayParam(rawToday: unknown): string | null {
     if (rawToday === undefined) {
@@ -24,15 +32,86 @@ function resolveTodayParam(rawToday: unknown): string | null {
     return null;
 }
 
+function resolveTodayAndTz(
+    req: Request,
+    res: Response
+): { todayStr: string; tzOffset: number | undefined } | null {
+    const todayStr = resolveTodayParam(req.query.today);
+    if (!todayStr) {
+        res.status(400).json({ error: 'Invalid today query parameter (expected YYYY-MM-DD)' });
+        return null;
+    }
+
+    const tzOffset = parseTzOffsetParam(req.query.tzOffset);
+    if (tzOffset === null) {
+        res.status(400).json({ error: 'Invalid tzOffset query parameter' });
+        return null;
+    }
+
+    return { todayStr, tzOffset };
+}
+
+function getEffectiveCreatedDateStr(
+    createdAt: Date,
+    todayStr: string,
+    tzOffset?: number
+): string {
+    const createdStr = toClientDateOnlyString(createdAt, tzOffset);
+    return createdStr > todayStr ? todayStr : createdStr;
+}
+
+function computeCreationAwareConsistency(
+    habits: Array<{ id: string; createdAt: Date }>,
+    datesByHabit: Map<string, Set<string>>,
+    rangeStartStr: string,
+    rangeEndStr: string,
+    todayStr: string,
+    tzOffset?: number
+): { completions: number; possible: number; consistency: number } {
+    let completions = 0;
+    let possible = 0;
+
+    for (const habit of habits) {
+        const createdStr = getEffectiveCreatedDateStr(habit.createdAt, todayStr, tzOffset);
+        if (createdStr > rangeEndStr) {
+            continue;
+        }
+
+        const eligibleStart = createdStr > rangeStartStr ? createdStr : rangeStartStr;
+        const possibleDays = Math.max(0, diffCalendarDaysInclusive(eligibleStart, rangeEndStr));
+        possible += possibleDays;
+
+        const dateSet = datesByHabit.get(habit.id);
+        if (!dateSet) continue;
+
+        let habitCount = 0;
+        for (const d of dateSet) {
+            if (d >= rangeStartStr && d <= rangeEndStr) {
+                habitCount += 1;
+            }
+        }
+        completions += habitCount;
+    }
+
+    const consistency =
+        possible > 0 ? Math.min(100, Math.round((completions / possible) * 100)) : 0;
+
+    return { completions, possible, consistency };
+}
+
 export const getHabitStats = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-        const id = req.params.id as string;
-        const userId = req.user!.id;
-        const todayStr = resolveTodayParam(req.query.today);
-        if (!todayStr) {
-            res.status(400).json({ error: 'Invalid today query parameter (expected YYYY-MM-DD)' });
+        const parsedId = uuidParamSchema.safeParse(req.params.id);
+        if (!parsedId.success) {
+            res.status(400).json({ error: 'Invalid habit ID' });
             return;
         }
+        const id = parsedId.data;
+        const userId = req.user!.id;
+
+        const resolved = resolveTodayAndTz(req, res);
+        if (!resolved) return;
+        const { todayStr, tzOffset } = resolved;
 
         const habit = await prisma.habit.findUnique({ where: { id } });
         if (!habit || habit.userId !== userId) {
@@ -41,7 +120,12 @@ export const getHabitStats = async (req: AuthRequest, res: Response): Promise<vo
         }
 
         const completions = await prisma.completion.findMany({
-            where: { habitId: id, userId },
+            where: {
+                habitId: id,
+                userId,
+                date: { lte: parseDateOnlyUTC(todayStr) },
+            },
+            select: { date: true },
             orderBy: { date: 'desc' },
         });
 
@@ -49,7 +133,7 @@ export const getHabitStats = async (req: AuthRequest, res: Response): Promise<vo
         const totalCompletions = uniqueDates.length;
         const { currentStreak, longestStreak } = computeStreaksFromDateStrings(uniqueDates, todayStr);
 
-        const createdDateStr = toDateOnlyString(habit.createdAt);
+        const createdDateStr = getEffectiveCreatedDateStr(habit.createdAt, todayStr, tzOffset);
         const daysSinceCreation = Math.max(1, diffCalendarDaysInclusive(createdDateStr, todayStr));
         const successRate = Math.min(100, Math.round((totalCompletions / daysSinceCreation) * 100));
 
@@ -67,13 +151,17 @@ export const getHabitStats = async (req: AuthRequest, res: Response): Promise<vo
 
 export const getHeatmap = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-        const id = req.params.id as string;
-        const userId = req.user!.id;
-        const todayStr = resolveTodayParam(req.query.today);
-        if (!todayStr) {
-            res.status(400).json({ error: 'Invalid today query parameter (expected YYYY-MM-DD)' });
+        const parsedId = uuidParamSchema.safeParse(req.params.id);
+        if (!parsedId.success) {
+            res.status(400).json({ error: 'Invalid habit ID' });
             return;
         }
+        const id = parsedId.data;
+        const userId = req.user!.id;
+
+        const resolved = resolveTodayAndTz(req, res);
+        if (!resolved) return;
+        const { todayStr } = resolved;
 
         const habit = await prisma.habit.findUnique({ where: { id } });
         if (!habit || habit.userId !== userId) {
@@ -94,6 +182,7 @@ export const getHeatmap = async (req: AuthRequest, res: Response): Promise<void>
                     lte: parseDateOnlyUTC(todayStr),
                 },
             },
+            select: { date: true },
         });
 
         const data: Record<string, number> = {};
@@ -112,11 +201,9 @@ export const getHeatmap = async (req: AuthRequest, res: Response): Promise<void>
 export const getLedgerSummary = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const userId = req.user!.id;
-        const todayStr = resolveTodayParam(req.query.today);
-        if (!todayStr) {
-            res.status(400).json({ error: 'Invalid today query parameter (expected YYYY-MM-DD)' });
-            return;
-        }
+        const resolved = resolveTodayAndTz(req, res);
+        if (!resolved) return;
+        const { todayStr, tzOffset } = resolved;
 
         const last7Dates = Array.from({ length: 7 }, (_, i) => addDaysDateOnly(todayStr, i - 6));
 
@@ -126,7 +213,11 @@ export const getLedgerSummary = async (req: AuthRequest, res: Response): Promise
                 orderBy: { createdAt: 'desc' },
             }),
             prisma.completion.findMany({
-                where: { userId },
+                where: {
+                    userId,
+                    habit: { isActive: true },
+                    date: { lte: parseDateOnlyUTC(todayStr) },
+                },
                 select: { habitId: true, date: true },
             }),
         ]);
@@ -144,7 +235,6 @@ export const getLedgerSummary = async (req: AuthRequest, res: Response): Promise
 
         let completedToday = 0;
         let bestActiveStreak = 0;
-        let sevenDayCompletions = 0;
 
         const habitSummaries = habits.map((habit) => {
             const dateSet = datesByHabit.get(habit.id) ?? new Set<string>();
@@ -159,13 +249,10 @@ export const getLedgerSummary = async (req: AuthRequest, res: Response): Promise
                 bestActiveStreak = currentStreak;
             }
 
-            const last7Days = last7Dates.map((d) => {
-                const done = dateSet.has(d);
-                if (done) {
-                    sevenDayCompletions += 1;
-                }
-                return { date: d, completed: done };
-            });
+            const last7Days = last7Dates.map((d) => ({
+                date: d,
+                completed: dateSet.has(d),
+            }));
 
             return {
                 habitId: habit.id,
@@ -176,16 +263,21 @@ export const getLedgerSummary = async (req: AuthRequest, res: Response): Promise
             };
         });
 
-        const totalPossible7Days = habits.length * 7;
-        const sevenDayConsistency =
-            totalPossible7Days > 0 ? Math.round((sevenDayCompletions / totalPossible7Days) * 100) : 0;
+        const sevenDayStats = computeCreationAwareConsistency(
+            habits,
+            datesByHabit,
+            last7Dates[0],
+            todayStr,
+            todayStr,
+            tzOffset
+        );
 
         res.json({
             today: todayStr,
             activeHabits: habits.length,
             completedToday,
             bestActiveStreak,
-            sevenDayConsistency,
+            sevenDayConsistency: sevenDayStats.consistency,
             habits: habitSummaries,
         });
     } catch (error) {
@@ -197,72 +289,120 @@ export const getLedgerSummary = async (req: AuthRequest, res: Response): Promise
 export const getOverview = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const userId = req.user!.id;
-        const todayStr = resolveTodayParam(req.query.today);
-        if (!todayStr) {
-            res.status(400).json({ error: 'Invalid today query parameter (expected YYYY-MM-DD)' });
-            return;
-        }
+        const resolved = resolveTodayAndTz(req, res);
+        if (!resolved) return;
+        const { todayStr, tzOffset } = resolved;
 
-        const [habits, completions] = await Promise.all([
-            prisma.habit.findMany({ where: { userId } }),
+        const monthStartStr = getStartOfMonthDateOnly(todayStr);
+        const thirtyDaysStartStr = addDaysDateOnly(todayStr, -29);
+        const sixteenWeeksStartStr = addDaysDateOnly(todayStr, -111);
+        const yearStartStr = getStartOfYearDateOnly(todayStr);
+
+        let earliestStartStr = monthStartStr;
+        if (thirtyDaysStartStr < earliestStartStr) earliestStartStr = thirtyDaysStartStr;
+        if (sixteenWeeksStartStr < earliestStartStr) earliestStartStr = sixteenWeeksStartStr;
+        if (yearStartStr < earliestStartStr) earliestStartStr = yearStartStr;
+
+        const [activeHabits, boundedActiveCompletions, allTimeCompletions] = await Promise.all([
+            prisma.habit.findMany({
+                where: { userId, isActive: true },
+                select: { id: true, createdAt: true },
+            }),
             prisma.completion.findMany({
-                where: { userId },
+                where: {
+                    userId,
+                    habit: { isActive: true },
+                    date: {
+                        gte: parseDateOnlyUTC(earliestStartStr),
+                        lte: parseDateOnlyUTC(todayStr),
+                    },
+                },
                 select: { habitId: true, date: true },
+            }),
+            prisma.completion.count({
+                where: {
+                    userId,
+                    date: { lte: parseDateOnlyUTC(todayStr) },
+                },
             }),
         ]);
 
-        const activeHabitsCount = habits.filter((h) => h.isActive).length;
-
-        const monthStartStr = getStartOfMonthDateOnly(todayStr);
-        const daysInMonthSoFar = Math.max(1, diffCalendarDaysInclusive(monthStartStr, todayStr));
-
-        const completionDates = completions.map((c) => toDateOnlyString(c.date));
-        const monthlyCompletions = completionDates.filter(
-            (d) => d >= monthStartStr && d <= todayStr
-        ).length;
-
-        const totalPossibleThisMonth = activeHabitsCount * daysInMonthSoFar;
-        const focusScore =
-            totalPossibleThisMonth > 0
-                ? Math.min(100, Math.round((monthlyCompletions / totalPossibleThisMonth) * 100))
-                : 0;
-
-        // Last 30 days activity ending todayStr
+        const datesByHabit = new Map<string, Set<string>>();
         const activityMap = new Map<string, number>();
         for (let i = 29; i >= 0; i--) {
             activityMap.set(addDaysDateOnly(todayStr, -i), 0);
         }
 
-        const thirtyDaysStartStr = addDaysDateOnly(todayStr, -29);
-        for (const dateStr of completionDates) {
+        const heatmapStartStr = sixteenWeeksStartStr < yearStartStr ? sixteenWeeksStartStr : yearStartStr;
+        const heatmapData: Record<string, number> = {};
+
+        for (const c of boundedActiveCompletions) {
+            const dateStr = toDateOnlyString(c.date);
+
+            let set = datesByHabit.get(c.habitId);
+            if (!set) {
+                set = new Set<string>();
+                datesByHabit.set(c.habitId, set);
+            }
+            set.add(dateStr);
+
             if (dateStr >= thirtyDaysStartStr && dateStr <= todayStr) {
                 activityMap.set(dateStr, (activityMap.get(dateStr) || 0) + 1);
             }
+            if (dateStr >= heatmapStartStr && dateStr <= todayStr) {
+                heatmapData[dateStr] = (heatmapData[dateStr] || 0) + 1;
+            }
         }
+
+        const monthMetrics = computeCreationAwareConsistency(
+            activeHabits,
+            datesByHabit,
+            monthStartStr,
+            todayStr,
+            todayStr,
+            tzOffset
+        );
+        const sevenDayMetrics = computeCreationAwareConsistency(
+            activeHabits,
+            datesByHabit,
+            addDaysDateOnly(todayStr, -6),
+            todayStr,
+            todayStr,
+            tzOffset
+        );
+        const fourteenDayMetrics = computeCreationAwareConsistency(
+            activeHabits,
+            datesByHabit,
+            addDaysDateOnly(todayStr, -13),
+            todayStr,
+            todayStr,
+            tzOffset
+        );
+        const thirtyDayMetrics = computeCreationAwareConsistency(
+            activeHabits,
+            datesByHabit,
+            thirtyDaysStartStr,
+            todayStr,
+            todayStr,
+            tzOffset
+        );
 
         const recentActivity = Array.from(activityMap.entries()).map(([date, count]) => ({
             date,
             count,
         }));
 
-        // Heatmap covering at least the last 16 weeks (112 days) and current year
-        const sixteenWeeksStartStr = addDaysDateOnly(todayStr, -111);
-        const yearStartStr = getStartOfYearDateOnly(todayStr);
-        const heatmapStartStr = sixteenWeeksStartStr < yearStartStr ? sixteenWeeksStartStr : yearStartStr;
-
-        const heatmapData: Record<string, number> = {};
-        for (const dateStr of completionDates) {
-            if (dateStr >= heatmapStartStr && dateStr <= todayStr) {
-                heatmapData[dateStr] = (heatmapData[dateStr] || 0) + 1;
-            }
-        }
-
         res.json({
             today: todayStr,
-            activeHabits: activeHabitsCount,
-            totalCompletions: monthlyCompletions,
-            allTimeCompletions: completions.length,
-            focusScore,
+            activeHabits: activeHabits.length,
+            totalCompletions: monthMetrics.completions,
+            allTimeCompletions,
+            focusScore: monthMetrics.consistency,
+            rangeMetrics: {
+                7: sevenDayMetrics,
+                14: fourteenDayMetrics,
+                30: thirtyDayMetrics,
+            },
             recentActivity,
             heatmapData,
         });
@@ -275,53 +415,78 @@ export const getOverview = async (req: AuthRequest, res: Response): Promise<void
 export const getCohortRetention = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const userId = req.user!.id;
+        const resolved = resolveTodayAndTz(req, res);
+        if (!resolved) return;
+        const { todayStr, tzOffset } = resolved;
+
         const [habits, completions] = await Promise.all([
-            prisma.habit.findMany({ where: { userId } }),
-            prisma.completion.findMany({ where: { userId } }),
+            prisma.habit.findMany({
+                where: { userId },
+                select: { id: true, createdAt: true },
+            }),
+            prisma.completion.findMany({
+                where: {
+                    userId,
+                    date: { lte: parseDateOnlyUTC(todayStr) },
+                },
+                select: { habitId: true, date: true },
+            }),
         ]);
 
-        const now = new Date();
-        const monthlyCohortsMap = new Map<string, { size: number; activeByPeriod: number[]; timestamp: number }>();
-        const startOfCurrentMonth = startOfMonth(now);
+        const completionsByHabit = new Map<string, string[]>();
+        for (const c of completions) {
+            const d = toDateOnlyString(c.date);
+            const list = completionsByHabit.get(c.habitId);
+            if (list) {
+                list.push(d);
+            } else {
+                completionsByHabit.set(c.habitId, [d]);
+            }
+        }
 
-        habits.forEach((habit) => {
-            const createdDate = parseDateOnlyUTC(toDateOnlyString(habit.createdAt));
-            const startMonth = startOfMonth(new Date(createdDate.getUTCFullYear(), createdDate.getUTCMonth(), 1));
-            const monthStr = format(startMonth, 'MMM yyyy');
-            const maxElapsed = differenceInCalendarMonths(startOfCurrentMonth, startMonth);
+        const currentMonthStart = getStartOfMonthDateOnly(todayStr);
+        const currentMonthIdx = getMonthIndex(currentMonthStart);
 
-            if (!monthlyCohortsMap.has(monthStr)) {
-                monthlyCohortsMap.set(monthStr, {
+        const monthlyCohortsMap = new Map<
+            string,
+            { label: string; size: number; activeByPeriod: number[]; monthIdx: number }
+        >();
+
+        for (const habit of habits) {
+            const createdStr = getEffectiveCreatedDateStr(habit.createdAt, todayStr, tzOffset);
+            const startMonthKey = getStartOfMonthDateOnly(createdStr);
+            const startMonthIdx = getMonthIndex(startMonthKey);
+            const maxElapsed = Math.max(0, currentMonthIdx - startMonthIdx);
+
+            let cohort = monthlyCohortsMap.get(startMonthKey);
+            if (!cohort) {
+                cohort = {
+                    label: `${formatMonthYearUTC(startMonthKey)} Cohort`,
                     size: 0,
                     activeByPeriod: Array.from({ length: 8 }, () => 0),
-                    timestamp: startMonth.getTime(),
-                });
+                    monthIdx: startMonthIdx,
+                };
+                monthlyCohortsMap.set(startMonthKey, cohort);
             }
+            cohort.size += 1;
 
-            const cohort = monthlyCohortsMap.get(monthStr)!;
-            cohort.size++;
-
-            const habitCompletions = completions.filter((c) => c.habitId === habit.id);
-
-            for (let p = 0; p < 8; p++) {
-                if (p > maxElapsed) continue;
-                const hasCompletion = habitCompletions.some((c) => {
-                    const compStr = toDateOnlyString(c.date);
-                    const [cy, cm] = compStr.split('-').map(Number);
-                    const compMonth = new Date(cy, cm - 1, 1);
-                    return differenceInCalendarMonths(compMonth, startMonth) === p;
-                });
-                if (hasCompletion) {
-                    cohort.activeByPeriod[p]++;
+            const habitDates = completionsByHabit.get(habit.id) ?? [];
+            const activePeriods = new Set<number>();
+            for (const dateStr of habitDates) {
+                const diff = getMonthIndex(dateStr) - startMonthIdx;
+                if (diff >= 0 && diff < 8 && diff <= maxElapsed) {
+                    activePeriods.add(diff);
                 }
             }
-        });
+            for (const p of activePeriods) {
+                cohort.activeByPeriod[p] += 1;
+            }
+        }
 
-        const monthlyCohorts = Array.from(monthlyCohortsMap.entries())
-            .sort((a, b) => a[1].timestamp - b[1].timestamp)
-            .map(([cohort, data]) => {
-                const startMonth = new Date(data.timestamp);
-                const elapsed = differenceInCalendarMonths(startOfCurrentMonth, startMonth);
+        const monthlyCohorts = Array.from(monthlyCohortsMap.values())
+            .sort((a, b) => a.monthIdx - b.monthIdx)
+            .map((data) => {
+                const elapsed = Math.max(0, currentMonthIdx - data.monthIdx);
                 const retention = data.activeByPeriod
                     .map((activeCount, idx) => {
                         if (idx > elapsed) return null;
@@ -331,54 +496,57 @@ export const getCohortRetention = async (req: AuthRequest, res: Response): Promi
                     .filter((val): val is number => val !== null);
 
                 return {
-                    cohort: `${cohort} Cohort`,
+                    cohort: data.label,
                     size: data.size,
                     retention,
                 };
             });
 
-        const weeklyCohortsMap = new Map<string, { size: number; activeByPeriod: number[]; timestamp: number }>();
-        const startOfCurrentWeek = startOfWeek(now, { weekStartsOn: 1 });
+        const currentWeekMonday = getMondayOfWeekDateOnly(todayStr);
+        const currentWeekMs = parseDateOnlyUTC(currentWeekMonday).getTime();
+        const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
 
-        habits.forEach((habit) => {
-            const createdStr = toDateOnlyString(habit.createdAt);
-            const [hy, hm, hd] = createdStr.split('-').map(Number);
-            const startWeek = startOfWeek(new Date(hy, hm - 1, hd), { weekStartsOn: 1 });
-            const weekStr = `Week ${format(startWeek, 'w')} (${format(startWeek, 'MMM d')})`;
-            const maxElapsed = differenceInCalendarWeeks(startOfCurrentWeek, startWeek, { weekStartsOn: 1 });
+        const weeklyCohortsMap = new Map<
+            string,
+            { label: string; size: number; activeByPeriod: number[]; mondayMs: number }
+        >();
 
-            if (!weeklyCohortsMap.has(weekStr)) {
-                weeklyCohortsMap.set(weekStr, {
+        for (const habit of habits) {
+            const createdStr = getEffectiveCreatedDateStr(habit.createdAt, todayStr, tzOffset);
+            const startMonday = getMondayOfWeekDateOnly(createdStr);
+            const startMondayMs = parseDateOnlyUTC(startMonday).getTime();
+            const maxElapsed = Math.max(0, Math.floor((currentWeekMs - startMondayMs) / MS_PER_WEEK));
+
+            let cohort = weeklyCohortsMap.get(startMonday);
+            if (!cohort) {
+                cohort = {
+                    label: formatWeekCohortLabelUTC(startMonday),
                     size: 0,
                     activeByPeriod: Array.from({ length: 8 }, () => 0),
-                    timestamp: startWeek.getTime(),
-                });
+                    mondayMs: startMondayMs,
+                };
+                weeklyCohortsMap.set(startMonday, cohort);
             }
+            cohort.size += 1;
 
-            const cohort = weeklyCohortsMap.get(weekStr)!;
-            cohort.size++;
-
-            const habitCompletions = completions.filter((c) => c.habitId === habit.id);
-
-            for (let p = 0; p < 8; p++) {
-                if (p > maxElapsed) continue;
-                const hasCompletion = habitCompletions.some((c) => {
-                    const compStr = toDateOnlyString(c.date);
-                    const [cy, cm, cd] = compStr.split('-').map(Number);
-                    const compWeek = startOfWeek(new Date(cy, cm - 1, cd), { weekStartsOn: 1 });
-                    return differenceInCalendarWeeks(compWeek, startWeek, { weekStartsOn: 1 }) === p;
-                });
-                if (hasCompletion) {
-                    cohort.activeByPeriod[p]++;
+            const habitDates = completionsByHabit.get(habit.id) ?? [];
+            const activePeriods = new Set<number>();
+            for (const dateStr of habitDates) {
+                const compMondayMs = parseDateOnlyUTC(getMondayOfWeekDateOnly(dateStr)).getTime();
+                const diff = Math.floor((compMondayMs - startMondayMs) / MS_PER_WEEK);
+                if (diff >= 0 && diff < 8 && diff <= maxElapsed) {
+                    activePeriods.add(diff);
                 }
             }
-        });
+            for (const p of activePeriods) {
+                cohort.activeByPeriod[p] += 1;
+            }
+        }
 
-        const weeklyCohorts = Array.from(weeklyCohortsMap.entries())
-            .sort((a, b) => a[1].timestamp - b[1].timestamp)
-            .map(([cohort, data]) => {
-                const startWeek = new Date(data.timestamp);
-                const elapsed = differenceInCalendarWeeks(startOfCurrentWeek, startWeek, { weekStartsOn: 1 });
+        const weeklyCohorts = Array.from(weeklyCohortsMap.values())
+            .sort((a, b) => a.mondayMs - b.mondayMs)
+            .map((data) => {
+                const elapsed = Math.max(0, Math.floor((currentWeekMs - data.mondayMs) / MS_PER_WEEK));
                 const retention = data.activeByPeriod
                     .map((activeCount, idx) => {
                         if (idx > elapsed) return null;
@@ -388,7 +556,7 @@ export const getCohortRetention = async (req: AuthRequest, res: Response): Promi
                     .filter((val): val is number => val !== null);
 
                 return {
-                    cohort,
+                    cohort: data.label,
                     size: data.size,
                     retention,
                 };
@@ -404,21 +572,30 @@ export const getCohortRetention = async (req: AuthRequest, res: Response): Promi
 export const getProfileActivity = async (req: AuthRequest, res: Response): Promise<void> => {
     try {
         const userId = req.user!.id;
-        const todayStr = resolveTodayParam(req.query.today);
-        if (!todayStr) {
-            res.status(400).json({ error: 'Invalid today query parameter (expected YYYY-MM-DD)' });
-            return;
-        }
+        const resolved = resolveTodayAndTz(req, res);
+        if (!resolved) return;
+        const { todayStr, tzOffset } = resolved;
 
-        const [habits, completions] = await Promise.all([
+        const [habits, completions, recentCompletionRows] = await Promise.all([
             prisma.habit.findMany({
                 where: { userId },
                 orderBy: { createdAt: 'desc' },
             }),
             prisma.completion.findMany({
-                where: { userId },
+                where: {
+                    userId,
+                    date: { lte: parseDateOnlyUTC(todayStr) },
+                },
+                select: { habitId: true, date: true },
+            }),
+            prisma.completion.findMany({
+                where: {
+                    userId,
+                    date: { lte: parseDateOnlyUTC(todayStr) },
+                },
                 include: { habit: { select: { name: true, isActive: true } } },
                 orderBy: { completedAt: 'desc' },
+                take: 15,
             }),
         ]);
 
@@ -427,20 +604,20 @@ export const getProfileActivity = async (req: AuthRequest, res: Response): Promi
         const activeHabitsCount = activeHabitsList.length;
         const totalCompletions = completions.length;
 
-        const datesByHabit = new Map<string, string[]>();
+        const datesByHabit = new Map<string, Set<string>>();
         for (const c of completions) {
             const dateStr = toDateOnlyString(c.date);
-            const list = datesByHabit.get(c.habitId);
-            if (list) {
-                list.push(dateStr);
-            } else {
-                datesByHabit.set(c.habitId, [dateStr]);
+            let set = datesByHabit.get(c.habitId);
+            if (!set) {
+                set = new Set<string>();
+                datesByHabit.set(c.habitId, set);
             }
+            set.add(dateStr);
         }
 
         let bestRecordedStreak = 0;
         for (const habit of habits) {
-            const habitDates = datesByHabit.get(habit.id) ?? [];
+            const habitDates = Array.from(datesByHabit.get(habit.id) ?? []);
             const { longestStreak } = computeStreaksFromDateStrings(habitDates, todayStr);
             if (longestStreak > bestRecordedStreak) {
                 bestRecordedStreak = longestStreak;
@@ -451,10 +628,18 @@ export const getProfileActivity = async (req: AuthRequest, res: Response): Promi
         let activeCompletionsSum = 0;
         let activePossibleDaysSum = 0;
         for (const habit of activeHabitsList) {
-            const createdDateStr = toDateOnlyString(habit.createdAt);
+            const createdDateStr = getEffectiveCreatedDateStr(habit.createdAt, todayStr, tzOffset);
             const effectiveDays = Math.max(1, diffCalendarDaysInclusive(createdDateStr, todayStr));
-            const uniqueDates = new Set(datesByHabit.get(habit.id) ?? []);
-            activeCompletionsSum += uniqueDates.size;
+            const uniqueDates = datesByHabit.get(habit.id);
+            let boundedHabitCount = 0;
+            if (uniqueDates) {
+                for (const d of uniqueDates) {
+                    if (d >= createdDateStr && d <= todayStr) {
+                        boundedHabitCount += 1;
+                    }
+                }
+            }
+            activeCompletionsSum += boundedHabitCount;
             activePossibleDaysSum += effectiveDays;
         }
 
@@ -473,7 +658,7 @@ export const getProfileActivity = async (req: AuthRequest, res: Response): Promi
         };
 
         const timelineEvents: TimelineEvent[] = [
-            ...completions.slice(0, 15).map((c) => ({
+            ...recentCompletionRows.map((c) => ({
                 id: `completion-${c.id}`,
                 type: 'habit_completed' as const,
                 habitId: c.habitId,
@@ -487,7 +672,7 @@ export const getProfileActivity = async (req: AuthRequest, res: Response): Promi
                 habitId: h.id,
                 habitName: h.name,
                 timestamp: h.createdAt.toISOString(),
-                date: toDateOnlyString(h.createdAt),
+                date: toClientDateOnlyString(h.createdAt, tzOffset),
             })),
         ]
             .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
