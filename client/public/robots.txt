@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /login
+Allow: /register
+Allow: /privacy
+Allow: /terms
+Disallow: /habits
+Disallow: /stats
+Disallow: /board
+Disallow: /profile
+Disallow: /settings
+Disallow: /reset-password
+Disallow: /api/

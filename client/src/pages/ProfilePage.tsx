@@ -18,6 +18,7 @@ import { getClientTzOffsetParam, getUserInitials, parseDateOnlyLocal } from '../
 import { collapseVariants, MOTION_DURATION, MOTION_EASE } from '../lib/motion';
 import { getCachedValue, setCachedValue } from '../lib/queryCache';
 import { useTodayString } from '../lib/useToday';
+import { usePageMeta } from '../lib/usePageMeta';
 import type { ProfileActivityResponse } from '../types';
 import { AnimatedNumber } from '../components/ui/AnimatedNumber';
 import { Button } from '../components/ui/Button';
@@ -29,6 +30,11 @@ import { StatusBanner } from '../components/ui/StatusBanner';
 import { TextField } from '../components/ui/TextField';
 
 const ProfilePage = () => {
+    usePageMeta({
+        title: 'HabitFlow | My Profile',
+        description: 'Review your HabitFlow personal details, lifetime stats, and recent activity.',
+        noIndex: true,
+    });
     const { user, updateProfile } = useAuth();
     const todayStr = useTodayString();
     const cacheKey = `profile:${todayStr}`;

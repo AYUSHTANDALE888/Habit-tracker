@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { extractApiError } from '../lib/api';
 import { isValidEmail } from '../lib/colors';
 import { pageVariants } from '../lib/motion';
+import { usePageMeta } from '../lib/usePageMeta';
 import { BrandMark } from '../components/ui/BrandMark';
 import { Button } from '../components/ui/Button';
 import { Panel } from '../components/ui/Panel';
@@ -22,6 +23,11 @@ const Register = () => {
 
     const { register } = useAuth();
     const navigate = useNavigate();
+
+    usePageMeta({
+        title: 'HabitFlow | Create Account',
+        description: 'Create a HabitFlow account to build lasting daily routines and track streaks.',
+    });
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -69,7 +75,12 @@ const Register = () => {
     return (
         <div className="min-h-screen flex flex-col justify-between bg-page text-main px-6 py-8">
             <header className="mx-auto w-full max-w-[420px] flex items-center justify-between">
-                <BrandMark />
+                <Link
+                    to="/login"
+                    className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+                >
+                    <BrandMark />
+                </Link>
                 <span className="font-mono text-xs text-muted">v2.0</span>
             </header>
 
@@ -152,6 +163,18 @@ const Register = () => {
                     </form>
                 </Panel>
             </motion.main>
+
+            <footer className="mx-auto w-full max-w-[420px] flex items-center justify-between text-xs text-muted">
+                <div className="flex items-center gap-4">
+                    <Link to="/privacy" className="hover:text-main transition-colors duration-150">
+                        Privacy
+                    </Link>
+                    <Link to="/terms" className="hover:text-main transition-colors duration-150">
+                        Terms
+                    </Link>
+                </div>
+                <span className="font-mono">HabitFlow</span>
+            </footer>
         </div>
     );
 };

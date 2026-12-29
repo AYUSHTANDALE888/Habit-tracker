@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import {
@@ -37,16 +37,32 @@ const Layout = () => {
     const location = useLocation();
     const [openForPath, setOpenForPath] = useState<string | null>(null);
     const mobileMenuOpen = openForPath === location.pathname;
+    const mobileMenuBtnRef = useRef<HTMLButtonElement>(null);
+    const firstMobileLinkRef = useRef<HTMLAnchorElement>(null);
 
     useEffect(() => {
         if (!mobileMenuOpen) return;
+        const previousOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+
+        const frameId = window.requestAnimationFrame(() => {
+            firstMobileLinkRef.current?.focus();
+        });
+
         const onKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
                 setOpenForPath(null);
+                window.requestAnimationFrame(() => {
+                    mobileMenuBtnRef.current?.focus();
+                });
             }
         };
         window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
+        return () => {
+            window.cancelAnimationFrame(frameId);
+            document.body.style.overflow = previousOverflow;
+            window.removeEventListener('keydown', onKeyDown);
+        };
     }, [mobileMenuOpen]);
 
     const isItemActive = (href: string) => {
@@ -222,6 +238,7 @@ const Layout = () => {
                             {isDarkMode ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
                         </button>
                         <button
+                            ref={mobileMenuBtnRef}
                             type="button"
                             onClick={() =>
                                 setOpenForPath((prev) => (prev === location.pathname ? null : location.pathname))
@@ -236,25 +253,37 @@ const Layout = () => {
                     </div>
                 </div>
 
+                {/* Mobile Drawer Backdrop */}
+                {mobileMenuOpen && (
+                    <div
+                        className="fixed inset-0 top-14 bg-black/40 z-[-1] md:hidden"
+                        aria-hidden="true"
+                        onClick={() => setOpenForPath(null)}
+                    />
+                )}
+
                 {/* Mobile Collapsible Navigation */}
                 <AnimatePresence initial={false}>
                     {mobileMenuOpen && (
                         <motion.div
                             id="mobile-nav-drawer"
                             key="mobile-nav-drawer"
+                            role="region"
+                            aria-label="Mobile navigation"
                             variants={collapseVariants}
                             initial="initial"
                             animate="animate"
                             exit="exit"
-                            className="overflow-hidden border-t-[1.5px] border-border-token bg-sidebar"
+                            className="overflow-hidden border-t-[1.5px] border-border-token bg-sidebar shadow-sm"
                         >
                             <div className="px-4 py-3 space-y-3">
                                 <nav className="flex flex-col gap-1" aria-label="Mobile Primary">
-                                    {NAV_ITEMS.map((item) => {
+                                    {NAV_ITEMS.map((item, idx) => {
                                         const active = isItemActive(item.href);
                                         return (
                                             <Link
                                                 key={item.name}
+                                                ref={idx === 0 ? firstMobileLinkRef : undefined}
                                                 to={item.href}
                                                 onClick={() => setOpenForPath(null)}
                                                 aria-current={active ? 'page' : undefined}

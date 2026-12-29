@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import api, { extractApiError } from '../lib/api';
 import { toLocalDateString } from '../lib/dates';
+import { usePageMeta } from '../lib/usePageMeta';
 import type { UserDataExport } from '../types';
 import { Button } from '../components/ui/Button';
 import { PageHeader } from '../components/ui/PageHeader';
@@ -15,6 +16,11 @@ import { PasswordField } from '../components/ui/PasswordField';
 import { StatusBanner } from '../components/ui/StatusBanner';
 
 const SettingsPage = () => {
+    usePageMeta({
+        title: 'HabitFlow | Settings',
+        description: 'Manage HabitFlow appearance, account security, data export, and session controls.',
+        noIndex: true,
+    });
     const { logout, loggingOut, changePassword } = useAuth();
     const { isDarkMode, toggleTheme } = useTheme();
 

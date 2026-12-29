@@ -10,6 +10,7 @@ import { getClientTzOffsetParam } from '../lib/dates';
 import { alertVariants, collapseVariants, MOTION_DURATION, MOTION_EASE } from '../lib/motion';
 import { getCachedValue, invalidateAllHabitCaches, setCachedValue } from '../lib/queryCache';
 import { useTodayString } from '../lib/useToday';
+import { usePageMeta } from '../lib/usePageMeta';
 import type { Habit, LedgerSummary } from '../types';
 import { AnimatedNumber } from '../components/ui/AnimatedNumber';
 import { Button } from '../components/ui/Button';
@@ -27,6 +28,11 @@ const QUICK_TEMPLATES = [
 ];
 
 const HabitsPage = () => {
+    usePageMeta({
+        title: 'HabitFlow | Manage Habits',
+        description: 'Create, customize, archive, and manage your HabitFlow routines.',
+        noIndex: true,
+    });
     const todayStr = useTodayString();
     const allHabitsCacheKey = 'habits:all';
 

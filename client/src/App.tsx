@@ -17,6 +17,9 @@ const WorkforcePage = lazy(() => import('./pages/WorkforcePage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
+const TermsPage = lazy(() => import('./pages/TermsPage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 const SessionSplash = ({ label = 'Checking session…' }: { label?: string }) => (
     <div className="flex min-h-screen items-center justify-center bg-page px-6">
@@ -79,6 +82,9 @@ function App() {
                                         }
                                     />
 
+                                    <Route path="/privacy" element={<PrivacyPage />} />
+                                    <Route path="/terms" element={<TermsPage />} />
+
                                     <Route
                                         path="/"
                                         element={
@@ -96,7 +102,7 @@ function App() {
                                         <Route path="profile" element={<ProfilePage />} />
                                     </Route>
 
-                                    <Route path="*" element={<Navigate to="/" replace />} />
+                                    <Route path="*" element={<NotFoundPage />} />
                                 </Routes>
                             </Suspense>
                         </ThemeProvider>

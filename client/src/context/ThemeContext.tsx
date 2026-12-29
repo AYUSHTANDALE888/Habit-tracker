@@ -21,6 +21,10 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             document.documentElement.classList.remove('dark');
             localStorage.setItem('theme', 'light');
         }
+        const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+        if (themeMeta) {
+            themeMeta.content = isDarkMode ? '#292929' : '#FDF6F6';
+        }
     }, [isDarkMode]);
 
     const toggleTheme = () => {

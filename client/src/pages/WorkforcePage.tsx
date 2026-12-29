@@ -19,6 +19,7 @@ import {
     setCachedValue,
 } from '../lib/queryCache';
 import { useTodayString } from '../lib/useToday';
+import { usePageMeta } from '../lib/usePageMeta';
 import type { Habit, WeeklyCompletion } from '../types';
 import { AnimatedNumber } from '../components/ui/AnimatedNumber';
 import { Button } from '../components/ui/Button';
@@ -29,6 +30,11 @@ import { Panel } from '../components/ui/Panel';
 import { EmptyState, ErrorBanner, LoadingState } from '../components/ui/StateViews';
 
 const WorkforcePage = () => {
+    usePageMeta({
+        title: 'HabitFlow | Habit Board',
+        description: 'Track Monday-to-Sunday habit completions across weeks.',
+        noIndex: true,
+    });
     const todayStr = useTodayString();
     const [weekOffset, setWeekOffset] = useState(0);
 

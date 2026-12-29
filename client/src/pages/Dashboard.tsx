@@ -20,6 +20,7 @@ import {
     setCachedValue,
 } from '../lib/queryCache';
 import { useTodayString } from '../lib/useToday';
+import { usePageMeta } from '../lib/usePageMeta';
 import type {
     Habit,
     HabitLedgerItem,
@@ -83,6 +84,11 @@ function recalculateLedgerMetrics(
 }
 
 const Dashboard = () => {
+    usePageMeta({
+        title: 'HabitFlow | Dashboard',
+        description: 'Your daily HabitFlow habit ledger, streaks, and 7-day consistency.',
+        noIndex: true,
+    });
     const { user } = useAuth();
     const todayStr = useTodayString();
     const todayDate = parseDateOnlyLocal(todayStr);

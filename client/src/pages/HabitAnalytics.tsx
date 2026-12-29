@@ -10,6 +10,7 @@ import { getClientTzOffsetParam, parseDateOnlyLocal } from '../lib/dates';
 import { MOTION_DURATION } from '../lib/motion';
 import { getCachedValue, setCachedValue } from '../lib/queryCache';
 import { useTodayString } from '../lib/useToday';
+import { usePageMeta } from '../lib/usePageMeta';
 import type { Habit, HabitStats } from '../types';
 import { AnimatedNumber } from '../components/ui/AnimatedNumber';
 import { HabitIcon } from '../components/ui/HabitIcon';
@@ -62,6 +63,12 @@ const HabitAnalytics = () => {
 
     const [habit, setHabit] = useState<Habit | null>(() => cached?.habit ?? null);
     const [stats, setStats] = useState<HabitStats | null>(() => cached?.stats ?? null);
+
+    usePageMeta({
+        title: habit?.name ? `HabitFlow | ${habit.name}` : 'HabitFlow | Habit Analytics',
+        description: 'Individual habit streak and 16-week completion analytics in HabitFlow.',
+        noIndex: true,
+    });
     const [heatmapData, setHeatmapData] = useState<Record<string, number>>(
         () => cached?.heatmapData ?? {}
     );

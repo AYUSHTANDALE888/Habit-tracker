@@ -9,6 +9,7 @@ import { getClientTzOffsetParam, parseDateOnlyLocal } from '../lib/dates';
 import { MOTION_DURATION, NAV_PILL_TRANSITION } from '../lib/motion';
 import { getCachedValue, setCachedValue } from '../lib/queryCache';
 import { useTodayString } from '../lib/useToday';
+import { usePageMeta } from '../lib/usePageMeta';
 import type { AnalyticsOverview } from '../types';
 import { AnimatedNumber } from '../components/ui/AnimatedNumber';
 import { MetricCard } from '../components/ui/MetricCard';
@@ -48,6 +49,11 @@ const StatsTooltip = ({
 };
 
 const StatsPage = () => {
+    usePageMeta({
+        title: 'HabitFlow | Statistics',
+        description: 'View completion trends, 16-week consistency heatmaps, and cohort retention.',
+        noIndex: true,
+    });
     const prefersReducedMotion = useReducedMotion();
     const todayStr = useTodayString();
     const today = parseDateOnlyLocal(todayStr);

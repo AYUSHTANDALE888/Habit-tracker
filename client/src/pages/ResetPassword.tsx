@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { KeyRound } from 'lucide-react';
 import api, { extractApiError } from '../lib/api';
 import { pageVariants } from '../lib/motion';
+import { usePageMeta } from '../lib/usePageMeta';
 import { BrandMark } from '../components/ui/BrandMark';
 import { Button } from '../components/ui/Button';
 import { Panel } from '../components/ui/Panel';
@@ -22,6 +23,12 @@ const ResetPassword = () => {
     const [confirmPassword, setConfirmPassword] = useState('');
     const [error, setError] = useState('');
     const [submitting, setSubmitting] = useState(false);
+
+    usePageMeta({
+        title: 'HabitFlow | Reset Password',
+        description: 'Set a new password for your HabitFlow account.',
+        noIndex: true,
+    });
 
     useEffect(() => {
         // Strip the one-time token from the address bar and session history immediately
@@ -91,7 +98,12 @@ const ResetPassword = () => {
     return (
         <div className="min-h-screen flex flex-col justify-between bg-page text-main px-6 py-8">
             <header className="mx-auto w-full max-w-[440px] flex items-center justify-between">
-                <BrandMark />
+                <Link
+                    to="/login"
+                    className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+                >
+                    <BrandMark />
+                </Link>
                 <span className="font-mono text-xs text-muted">v2.0</span>
             </header>
 
@@ -181,6 +193,18 @@ const ResetPassword = () => {
                     </div>
                 </Panel>
             </motion.main>
+
+            <footer className="mx-auto w-full max-w-[440px] flex items-center justify-between text-xs text-muted">
+                <div className="flex items-center gap-4">
+                    <Link to="/privacy" className="hover:text-main transition-colors duration-150">
+                        Privacy
+                    </Link>
+                    <Link to="/terms" className="hover:text-main transition-colors duration-150">
+                        Terms
+                    </Link>
+                </div>
+                <span className="font-mono">HabitFlow</span>
+            </footer>
         </div>
     );
 };
