@@ -23,6 +23,7 @@ api.interceptors.response.use(
             const isAuthAttempt =
                 reqUrl.includes('/auth/login') ||
                 reqUrl.includes('/auth/register') ||
+                reqUrl.includes('/auth/reset-password') ||
                 reqUrl.includes('/auth/me');
 
             if (!isAuthAttempt && onUnauthorizedCallback) {

@@ -8,6 +8,7 @@ import {
     updateProfile,
     exportUserData,
     changePassword,
+    resetPassword,
 } from '../controllers/auth';
 import { authenticateToken } from '../middleware/auth';
 
@@ -37,9 +38,18 @@ const passwordChangeLimiter = rateLimit({
     message: { error: 'Too many password update attempts. Please wait and try again.' },
 });
 
+const resetPasswordLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: 'Too many password reset attempts. Please wait 15 minutes and try again.' },
+});
+
 router.post('/register', registerLimiter, register);
 router.post('/login', loginLimiter, login);
 router.post('/logout', logout);
+router.post('/reset-password', resetPasswordLimiter, resetPassword);
 router.get('/me', authenticateToken, me);
 router.put('/profile', authenticateToken, updateProfile);
 router.put('/password', passwordChangeLimiter, authenticateToken, changePassword);

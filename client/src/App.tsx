@@ -16,6 +16,7 @@ const StatsPage = lazy(() => import('./pages/StatsPage'));
 const WorkforcePage = lazy(() => import('./pages/WorkforcePage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 
 const SessionSplash = ({ label = 'Checking session…' }: { label?: string }) => (
     <div className="flex min-h-screen items-center justify-center bg-page px-6">
@@ -66,6 +67,14 @@ function App() {
                                         element={
                                             <PublicOnlyRoute>
                                                 <Register />
+                                            </PublicOnlyRoute>
+                                        }
+                                    />
+                                    <Route
+                                        path="/reset-password"
+                                        element={
+                                            <PublicOnlyRoute>
+                                                <ResetPassword />
                                             </PublicOnlyRoute>
                                         }
                                     />

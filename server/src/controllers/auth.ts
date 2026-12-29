@@ -6,6 +6,15 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { getJwtSecret, isCookieSecure } from '../config/env';
 import { toDateOnlyString } from '../lib/dates';
+import {
+    InvalidResetTokenError,
+    RESET_PASSWORD_MAX_LENGTH,
+    RESET_PASSWORD_MIN_LENGTH,
+    RESET_TOKEN_MAX_LENGTH,
+    RESET_TOKEN_MIN_LENGTH,
+    hashResetToken,
+    logAuthSecurityAudit,
+} from '../lib/passwordReset';
 import { AuthRequest, JwtSessionPayload } from '../middleware/auth';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -94,6 +103,32 @@ const changePasswordSchema = z
             .string()
             .min(6, 'New password must be at least 6 characters')
             .max(128, 'New password is too long'),
+        confirmPassword: z.string().min(1, 'Please confirm your new password'),
+    })
+    .refine((data) => data.newPassword === data.confirmPassword, {
+        message: 'New password and confirmation do not match',
+        path: ['confirmPassword'],
+    });
+
+const resetPasswordTokenSchema = z
+    .string()
+    .trim()
+    .min(RESET_TOKEN_MIN_LENGTH, 'Reset link is invalid or has expired')
+    .max(RESET_TOKEN_MAX_LENGTH, 'Reset link is invalid or has expired');
+
+const resetPasswordBodySchema = z
+    .object({
+        newPassword: z
+            .string()
+            .min(
+                RESET_PASSWORD_MIN_LENGTH,
+                `Password must be at least ${RESET_PASSWORD_MIN_LENGTH} characters`
+            )
+            .max(
+                RESET_PASSWORD_MAX_LENGTH,
+                `Password must be ${RESET_PASSWORD_MAX_LENGTH} characters or fewer`
+            )
+            .refine((value) => value.trim().length > 0, 'Password cannot be only whitespace'),
         confirmPassword: z.string().min(1, 'Please confirm your new password'),
     })
     .refine((data) => data.newPassword === data.confirmPassword, {
@@ -386,5 +421,136 @@ export const changePassword = async (req: AuthRequest, res: Response): Promise<v
         }
         console.error('Change password error:', error);
         res.status(500).json({ error: 'Unable to update password' });
+    }
+};
+
+export const resetPassword = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const rawBody = (req.body ?? {}) as Record<string, unknown>;
+        const tokenParsed = resetPasswordTokenSchema.safeParse(rawBody.token);
+        if (!tokenParsed.success) {
+            logAuthSecurityAudit('PASSWORD_RESET_ATTEMPT', {
+                outcome: 'rejected',
+                reason: 'malformed_token',
+            });
+            res.status(400).json({ error: 'Reset link is invalid or has expired' });
+            return;
+        }
+
+        const { newPassword } = resetPasswordBodySchema.parse({
+            newPassword: rawBody.newPassword,
+            confirmPassword: rawBody.confirmPassword,
+        });
+
+        const tokenHash = hashResetToken(tokenParsed.data);
+        const now = new Date();
+        const existingRecord = await prisma.passwordResetToken.findUnique({
+            where: { tokenHash },
+            select: {
+                id: true,
+                userId: true,
+                usedAt: true,
+                revokedAt: true,
+                expiresAt: true,
+            },
+        });
+
+        if (
+            !existingRecord ||
+            existingRecord.usedAt !== null ||
+            existingRecord.revokedAt !== null ||
+            existingRecord.expiresAt <= now
+        ) {
+            logAuthSecurityAudit('PASSWORD_RESET_ATTEMPT', {
+                userId: existingRecord?.userId,
+                tokenId: existingRecord?.id ?? null,
+                outcome: 'rejected',
+                reason: !existingRecord
+                    ? 'unknown_token'
+                    : existingRecord.usedAt !== null
+                    ? 'already_used'
+                    : existingRecord.revokedAt !== null
+                    ? 'revoked'
+                    : 'expired',
+            });
+            res.status(400).json({ error: 'Reset link is invalid or has expired' });
+            return;
+        }
+
+        const nextPasswordHash = await bcrypt.hash(newPassword, 10);
+        const txNow = new Date();
+
+        const txResult = await prisma.$transaction(async (tx) => {
+            // Atomic claim guarantees single-use even under concurrent requests
+            const claimed = await tx.passwordResetToken.updateMany({
+                where: {
+                    id: existingRecord.id,
+                    usedAt: null,
+                    revokedAt: null,
+                    expiresAt: { gt: txNow },
+                },
+                data: { usedAt: txNow },
+            });
+
+            if (claimed.count !== 1) {
+                throw new InvalidResetTokenError(existingRecord.id);
+            }
+
+            await tx.passwordResetToken.updateMany({
+                where: {
+                    userId: existingRecord.userId,
+                    id: { not: existingRecord.id },
+                    usedAt: null,
+                    revokedAt: null,
+                },
+                data: { revokedAt: txNow },
+            });
+
+            await tx.user.update({
+                where: { id: existingRecord.userId },
+                data: {
+                    passwordHash: nextPasswordHash,
+                    tokenVersion: { increment: 1 },
+                },
+            });
+
+            const revokedSessions = await tx.session.updateMany({
+                where: { userId: existingRecord.userId, revokedAt: null },
+                data: { revokedAt: txNow },
+            });
+
+            return { revokedSessionCount: revokedSessions.count };
+        });
+
+        logAuthSecurityAudit('PASSWORD_RESET_COMPLETED', {
+            userId: existingRecord.userId,
+            tokenId: existingRecord.id,
+            revokedSessionCount: txResult.revokedSessionCount,
+            outcome: 'success',
+        });
+
+        // Explicitly clear any browser session cookie and require fresh sign-in
+        res.clearCookie('token', getClearCookieOptions());
+        res.json({ message: 'Your password has been reset. Please sign in with your new password.' });
+    } catch (error) {
+        if (error instanceof InvalidResetTokenError) {
+            logAuthSecurityAudit('PASSWORD_RESET_ATTEMPT', {
+                tokenId: error.tokenId,
+                outcome: 'rejected',
+                reason: 'concurrent_claim_rejected',
+            });
+            res.status(400).json({ error: 'Reset link is invalid or has expired' });
+            return;
+        }
+        if (error instanceof z.ZodError) {
+            res.status(400).json({ error: error.issues[0]?.message || 'Invalid password input' });
+            return;
+        }
+        logAuthSecurityAudit('PASSWORD_RESET_ATTEMPT', {
+            outcome: 'error',
+            reason: 'internal_error',
+        });
+        console.error('Reset password error:', error);
+        res.status(500).json({ error: 'Unable to reset password' });
     }
 };

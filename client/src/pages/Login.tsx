@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Mail } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -21,10 +21,15 @@ const Login = () => {
 
     const { login, sessionNotice, clearSessionNotice } = useAuth();
     const navigate = useNavigate();
+    const location = useLocation();
+    const [resetNotice, setResetNotice] = useState(
+        () => (location.state as { resetNotice?: string } | null)?.resetNotice || ''
+    );
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         setError('');
+        setResetNotice('');
         clearSessionNotice();
 
         const trimmedEmail = email.trim();
@@ -99,6 +104,9 @@ const Login = () => {
                     </nav>
 
                     <AnimatePresence initial={false}>
+                        {resetNotice && !displayMessage && (
+                            <StatusBanner key="login-reset-ok" type="success" message={resetNotice} compact />
+                        )}
                         {displayMessage && (
                             <StatusBanner key="login-msg" type="error" message={displayMessage} compact />
                         )}

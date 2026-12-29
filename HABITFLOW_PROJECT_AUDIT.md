@@ -532,3 +532,166 @@ HabitFlow's application codebase, database integrity, API security hardening, re
 1. Containerized runtime verification (`AUD-02`: `docker compose up --build`, Nginx `/api/` + `/health` routing, and container `prisma migrate deploy`) remains **unexecuted** on a Docker host.
 2. Historical `server/prisma/dev.db` snapshots containing two real `gmail.com` addresses and bcrypt password hashes remain reachable in pushed Git history on `origin`.
 3. Production TLS (`COOKIE_SECURE=true` + HTTPS `CLIENT_ORIGIN`), strong `JWT_SECRET` provisioning, and a brief manual screen-reader/physical-touch check must be completed at deployment time.
+
+---
+
+## 16. Production Readiness & Release Completion Addendum (December 29, 2026)
+
+### 1. Final Status Summary (`AUD-01` – `AUD-29` + Release Workstreams)
+
+- **Codebase Audit Issues (`28 / 29` `FIXED AND VERIFIED`, `1 / 29` `FIXED — NOT FULLY VERIFIED`):**
+  - **AUD-01 (`FIXED AND VERIFIED`):** `server/prisma/dev.db` is untracked (`git ls-files` empty), ignored by `.gitignore`, and eliminated from GitHub history (`bd0201a` -> `5c39ecf` via `git-filter-repo` + lease-guarded force-push, confirmed absent in fresh clone). Previously cloned copies, forks, or GitHub server caches may still retain historical copies until purged/rotated.
+  - **AUD-02 (`FIXED — NOT FULLY VERIFIED`):** Docker Compose, Nginx proxy, `server/Dockerfile`, and `server/.dockerignore` are inspected and corrected, while live container build/execution is **PENDING** on a Docker-enabled host (Docker CLI is absent here).
+  - **AUD-03 through AUD-29 (`FIXED AND VERIFIED`):** All verified via production builds, `regression_verify.js`, `aud23_verify.js`, `phase5_a11y_check.js`, and `live_browser_qa.js`.
+- **Release Workstream Statuses:**
+  - **Phase 1A (Session & `tokenVersion` Hardening):** **FIXED AND VERIFIED**
+  - **Phase 1B (Administrator-Assisted Password Recovery Infrastructure):** **IMPLEMENTED & VERIFIED ON DISPOSABLE TEST ACCOUNTS** (`PasswordResetToken` migration `20261229104525_password_reset_tokens`, `POST /api/auth/reset-password`, protected CLI `server/scripts/issue-reset-token.ts`, and `/reset-password` page). **Issuing tokens / resetting the two real accounts (`3b69414e...`, `85a6a864...`) remains `PENDING` separate explicit approval.**
+  - **Phase 2 (Git History Cleanup & Remote Verification):** **FIXED AND VERIFIED** (mirror `C:\VIBECODE\Habit-tracker-clean.git` force-pushed via `--force-with-lease` `bd0201a -> 5c39ecf`; fresh GitHub clone verified `0` `dev.db` objects/logs across all `15` commits)
+  - **Phase 3 (Docker Container Runtime):** **FIXED — NOT FULLY VERIFIED** / **PENDING** (Docker CLI absent on host)
+  - **Phase 4 (Production Environment Config):** **VERIFIED IN CODE / PENDING HOST PROVISIONING**
+  - **Phase 5 (Accessibility & Regression Suite):** **FIXED AND VERIFIED** (automated keyboard/ARIA/viewport/browser/backend suites); **NVDA/VoiceOver audio & physical mobile touch scrolling: `PENDING` manual spot-check**
+
+---
+
+### 2. Password Remediation Status (Accounts Documented Separately, No PII)
+
+- **Account `3b69414e-e518-40bf-ad07-9ef6a7703122` (`createdAt: 2026-02-08T09:03:33.017Z`, real/non-demo, `2` habits, `2` completions):**
+  - **Phase 1A:** `FIXED AND VERIFIED` (`tokenVersion` incremented `0` -> `1`, active sessions `0`).
+  - **Recovery Infrastructure:** `FIXED AND VERIFIED` on disposable test accounts (additive migration `20261229104525_password_reset_tokens`, `POST /api/auth/reset-password` enforcing `12–128` char passphrases, SHA-256 hashed tokens at rest, 20-minute TTL, atomic single-use claim, `tokenVersion` + `Session` revocation, PII-free `[SECURITY_AUDIT]` logging, no auto-login, immediate URL `?token=` clearing, and `<meta name="referrer" content="no-referrer">`).
+  - **Real Account Credential Execution:** **`PENDING`** — password hash remains untouched and **no reset token has been issued** for this real user ID yet (awaiting separate explicit approval). Recommend rotating any external service passwords if reused.
+- **Account `85a6a864-5975-438a-8db6-3640b1e6882e` (`createdAt: 2026-08-15T15:13:32.863Z`, real/non-demo, `3` habits, `8` completions):**
+  - **Phase 1A:** `FIXED AND VERIFIED` (`tokenVersion` incremented `0` -> `1`, active sessions `0`).
+  - **Recovery Infrastructure:** `FIXED AND VERIFIED` (same verified recovery workflow above).
+  - **Real Account Credential Execution:** **`PENDING`** — password hash remains untouched and **no reset token has been issued** for this real user ID yet (awaiting separate explicit approval). Recommend rotating any external service passwords if reused.
+
+---
+
+### 3. Session Security Verification (Phase 1A Results)
+
+- Executed inside a single `prisma.$transaction` on [server/prisma/dev.db](file:///c:/VIBECODE/Habit-tracker/server/prisma/dev.db) targeting only the two approved user IDs:
+  - Both `3b69414e-e518-40bf-ad07-9ef6a7703122` and `85a6a864-5975-438a-8db6-3640b1e6882e` incremented `tokenVersion` `0` -> `1` and show `0` active unrevoked `Session` rows.
+  - `GET /api/auth/me` HTTP probes with `tv: 0` signed cookies returned **`HTTP 401`** (`Session expired or revoked`), and [authenticateToken](file:///c:/VIBECODE/Habit-tracker/server/src/middleware/auth.ts#L71-L80) rejects any token whose `tv` mismatches `User.tokenVersion`.
+  - Unrelated accounts (`86ee240c-1d9c-4270-a21c-46082ef0df3b`, `0fc186e7-e323-4b33-a6d2-91ffe01d4d0c`) and all DB counts (`{ users: 4, habits: 10, completions: 35, sessions: 2 }`) remained completely untouched.
+
+---
+
+### 4. Git History Cleanup Status (Phase 2 — `FIXED AND VERIFIED`)
+
+- **Backups Created & Verified:**
+  - Pre-Phase-1B backup: `C:\VIBECODE\Habit-tracker-backup-20261229` (`565` files).
+  - Pre-cleanup Phase-1B backup: `C:\VIBECODE\Habit-tracker-backup-phase1b-20261229` (`584` files, `0` failures; SHA-256 checksums match for `.git/HEAD`, `server/prisma/dev.db`, `.env`, `server/.env`, and all Phase 1B files).
+- **Rewritten Mirror & Lease-Guarded Force-Push Executed:**
+  - Confirmed pre-push remote `refs/heads/main` matched `bd0201aa8289d2c6553a89b30d90268b1f4d66a5`.
+  - Executed `git push --force-with-lease=refs/heads/main:bd0201aa8289d2c6553a89b30d90268b1f4d66a5 origin refs/heads/main:refs/heads/main` from `C:\VIBECODE\Habit-tracker-clean.git`.
+  - **Original `origin/main` SHA:** `bd0201aa8289d2c6553a89b30d90268b1f4d66a5` (`15` commits)
+  - **Rewritten `origin/main` SHA:** `5c39ecf6ff93e49b98540fb022fe2e284b6aa024` (`15` commits)
+  - **Final Tree Parity:** `ORIG_TREE === CLEAN_TREE === 673ba0acc96b26d0dfde770cb541c68b21764d8e` (`TREE_IDENTICAL=True`)
+- **Fresh GitHub Clone Verification (`C:\VIBECODE\Habit-tracker-fresh-work`):**
+  - `FRESH_CLONE_HEAD=5c39ecf6ff93e49b98540fb022fe2e284b6aa024`, `FRESH_CLONE_COMMITS=15`, `FRESH_CLONE_DB_LOG_COUNT=0`, `FRESH_CLONE_DB_OBJS_COUNT=0`, `FRESH_CLONE_DB_ON_DISK=False`, `FRESH_CLONE_UNRELATED_SRC_OK=True`.
+- **Remaining Caveat:** Previously cloned local copies, forks, or GitHub cached commit views may still hold historical snapshots; real account password rotation (selected target `85a6a864-5975-438a-8db6-3640b1e6882e`, plus `3b69414e...`) remains mandatory.
+
+---
+
+### 5. Docker Verification Status (Phase 3)
+
+- **Inspected Files:** [docker-compose.yml](file:///c:/VIBECODE/Habit-tracker/docker-compose.yml), [server/Dockerfile](file:///c:/VIBECODE/Habit-tracker/server/Dockerfile), [server/.dockerignore](file:///c:/VIBECODE/Habit-tracker/server/.dockerignore), [client/Dockerfile](file:///c:/VIBECODE/Habit-tracker/client/Dockerfile), [client/nginx.conf](file:///c:/VIBECODE/Habit-tracker/client/nginx.conf), [client/.dockerignore](file:///c:/VIBECODE/Habit-tracker/client/.dockerignore), [server/.env.example](file:///c:/VIBECODE/Habit-tracker/server/.env.example), [server/src/config/env.ts](file:///c:/VIBECODE/Habit-tracker/server/src/config/env.ts), and [client/src/lib/api.ts](file:///c:/VIBECODE/Habit-tracker/client/src/lib/api.ts).
+- **Status:** **`FIXED — NOT FULLY VERIFIED`** (`DOCKER_NOT_INSTALLED` on host). Runtime container checks (1–10 in Phase 3) cannot be marked passed until executed on a Docker-enabled host.
+
+---
+
+### 6. Production Environment Readiness Checklist (Phase 4)
+
+| Requirement | Code / Repo Verification | Host Status |
+|---|---|---|
+| `NODE_ENV=production` & no dev JWT fallback | Verified in [env.ts](file:///c:/VIBECODE/Habit-tracker/server/src/config/env.ts#L10-L26) (`getJwtSecret()` throws outside explicit `development`) | Set in target environment (`docker-compose.yml` defaults `production`) |
+| Strong random `JWT_SECRET` (not logged) | `docker-compose.yml` fails fast if `JWT_SECRET` unset; rotation optional dev / required prod | Provision fresh 64-byte hex secret on deploy host |
+| `COOKIE_SECURE=true` & HTTPS-only | `isCookieSecure()` defaults `true` in `production` unless `COOKIE_SECURE=false` | Override `docker-compose.yml` default (`COOKIE_SECURE=false` for local HTTP `:8080`) with `COOKIE_SECURE=true` behind TLS |
+| Production `CLIENT_ORIGIN` & strict CORS | `cors()` in [app.ts](file:///c:/VIBECODE/Habit-tracker/server/src/app.ts#L30-L42) denies unlisted origins with JSON `403` | Set `CLIENT_ORIGIN="https://app.yourdomain.com"` |
+| No committed `.env` files | Verified via `git log --all` (`only server/.env.example` tracked) & [.gitignore](file:///c:/VIBECODE/Habit-tracker/.gitignore) | Passed |
+| HTTP-only, `SameSite=Lax`, `HS256` JWT | Verified in [controllers/auth.ts](file:///c:/VIBECODE/Habit-tracker/server/src/controllers/auth.ts#L13-L55) & [middleware/auth.ts](file:///c:/VIBECODE/Habit-tracker/server/src/middleware/auth.ts#L38-L40) | Passed |
+| Helmet, rate limiting, bcrypt, Zod, session revocation | Verified in `app.ts`, `routes/auth.ts`, `controllers/auth.ts`, `schema.prisma` | Passed |
+| Persistent SQLite storage & backup | Volume `./server/prisma:/app/prisma` configured; initialize fresh production DB (not QA data) | Schedule periodic SQLite hot backup (`sqlite3 .backup`) on host |
+
+---
+
+### 7. Accessibility Verification (Phase 5)
+
+- **Automated Browser Accessibility (`phase5_a11y_check.js`, Chrome CDP):** **PASSED (`exit 0`)**
+  - Verified keyboard `Tab` focus-visible rings (`6/6` focused controls on `/login`), `0` unnamed interactive controls across `/`, `/habits`, `/stats`, `/board`, `/profile`, `/settings`, `<h1>` present on every route, mobile horizontal scroll containers active at `390px` (`/stats` `scrollerClientW: 308 < scrollerScrollW: 496`, `/board` `356 < 649`) with `docOverflow: false`, and `0` uncaught JS exceptions.
+  - Verified `ConfirmDialog` focus trap, `inert`/`aria-hidden`, `Escape` focus return, `13` WCAG `>= 4.5:1` pairs, and `1440px`–`320px` overflow across `regression_verify.js` and `live_browser_qa.js`.
+- **Manual-Only Spot-Checks (`PENDING` before public launch):**
+  - Live NVDA / JAWS / VoiceOver audio announcement check across forms, charts, and `role="alert"` banners.
+  - Physical phone touch-scroll & pinch-zoom verification on `/stats` heatmap and `/board`.
+
+---
+
+### 8. Final Regression Results
+
+| Suite | Outcome | Details |
+|---|---|---|
+| `npm run lint` | **PASSED (`exit 0`)** | 0 ESLint errors/warnings (`task-1174`) |
+| `npm run build` | **PASSED (`exit 0`)** | Client `tsc -b && vite build` (`index-BetNrjzS.js` `440.86 kB`, `BarChart` `328.42 kB`) + Server `tsc` (`task-1174`) |
+| `npm run prisma:validate` | **PASSED (`exit 0`)** | Schema valid against `prisma.config.ts` (`task-1174`) |
+| `regression_verify.js` | **PASSED (`exit 0`)** | WCAG math, TZ/cohort/streak math, security headers/rate-limits/CORS/session-revocation/concurrency; DB preserved (`task-1174`) |
+| `aud23_verify.js` | **PASSED (`exit 0`)** | Fake midnight rollover + `visibilitychange` + `<ErrorBoundary>` crash & recovery (`task-1045`) |
+| `phase5_a11y_check.js` | **PASSED (`exit 0`)** | Keyboard `Tab` focus rings, 0 unnamed controls, mobile horizontal scroll containers, 0 uncaught errors (`task-1205`) |
+| `phase1b_reset_verify.js` | **PASSED (`exit 0`)** | Isolated `@example.com` backend/CLI + Chrome `/reset-password` E2E: CLI CI/confirm-id guards, no URL/PII stdout leaks, SHA-256 hash storage, `revoked`/`expired`/concurrent single-use `400`, `12+` char passphrase policy, `429` rate limit, no auto-login, URL `?token=` strip + `no-referrer` meta, and old cookie `401` (`task-1289`) |
+| `live_browser_qa.js` | **PASSED (`exit 0`)** | 10/10 pages, 8/8 journeys, 5/5 viewports (`1440px`–`320px`), `bugsFound: []` (`task-1220`) |
+| **Database Integrity Check** | **PASSED** | `{ users: 4, habits: 10, completions: 35, sessions: 2, passwordResetTokens: 0 }` verified preserved; migration `20261229104525_password_reset_tokens` applied |
+| `docker compose up --build` | **NOT EXECUTED (`PENDING`)** | Docker CLI not installed on this Windows host |
+
+---
+
+### 9. Remaining Risks
+
+1. **Unrotated Exposed Hashes (P0 Blocker):** Historical `server/prisma/dev.db` has been scrubbed from `origin/main` (`5c39ecf`), **however** both affected accounts (`85a6a864-5975-438a-8db6-3640b1e6882e` selected for upcoming recovery, plus `3b69414e-e518-40bf-ad07-9ef6a7703122`) still carry their original `passwordHash` values while any prior clones/GitHub caches remain external risks until Phase 1B password rotation runs.
+2. **GitHub Cache / Fork Persistence:** After force-pushing, GitHub commit caches or existing external clones/forks can retain prior objects; password rotation + `JWT_SECRET` rotation in production remain mandatory regardless of Git cleanup.
+3. **Unverified Container Runtime (`AUD-02`):** Docker Compose multi-container networking, volume permissions, and startup migrations remain verified by config inspection only until executed on a Docker host.
+4. **Manual AT / Physical Device Check:** Screen-reader speech output and physical mobile touch scrolling have not been checked manually.
+
+---
+
+### 10. Deployment Instructions (Post-Approval Sequence)
+
+1. **Complete Phase 1B:** Rotate passwords for `3b69414e-e518-40bf-ad07-9ef6a7703122` and `85a6a864-5975-438a-8db6-3640b1e6882e` (via `/settings` -> **Account Security** or an approved emergency reset).
+2. **Complete Phase 2 (after explicit force-push approval):**
+   ```powershell
+   Set-Location C:\VIBECODE\Habit-tracker-clean.git
+   git push --force-with-lease origin main
+   Set-Location c:\VIBECODE\Habit-tracker
+   git fetch origin
+   git reset --hard origin/main
+   git reflog expire --expire=now --all
+   git gc --prune=now --aggressive
+   ```
+   *(If any local uncommitted doc updates exist in `c:\VIBECODE\Habit-tracker`, commit and push cleanly after aligning with rewritten `origin/main`.)*
+3. **Verify & Deploy on Docker Host (Phase 3 & 4):**
+   ```bash
+   # Smoke test
+   JWT_SECRET="$(openssl rand -hex 64)" docker compose up --build -d
+   docker compose ps
+   curl -i http://localhost:8080/health
+   curl -i -H "Origin: http://evil.example" http://localhost:3000/health
+
+   # Production HTTPS deploy behind TLS terminator
+   NODE_ENV="production" CLIENT_ORIGIN="https://app.yourdomain.com" COOKIE_SECURE="true" JWT_SECRET="<64-byte-hex-secret>" docker compose up --build -d
+   ```
+
+---
+
+### 11. Backup & Recovery Instructions
+
+- **Pre-Cleanup Full Backup:** `C:\VIBECODE\Habit-tracker-backup-20261229` (contains `.git`, `.env`, `server/.env`, `server/prisma/dev.db`, and all source files).
+- **To restore local repo & untracked files:** `robocopy C:\VIBECODE\Habit-tracker-backup-20261229 c:\VIBECODE\Habit-tracker /MIR` (excluding `node_modules` if already present, or re-run `npm run install:all`).
+- **To roll back remote `main` (only if required before credential rotation):** run `git push --force-with-lease origin main` from `C:\VIBECODE\Habit-tracker-backup-20261229`.
+- **Clean up temporary backup/mirror directories** (`Habit-tracker-backup-20261229`, `Habit-tracker-clean.git`) only after GitHub rewrite verification succeeds and fresh production backups are active.
+
+---
+
+### Final Release Verdict (Phase 7): **NOT READY** *(Blocker-Gated Prior to Approval)*
+
+HabitFlow passes all codebase, security architecture, build, accessibility, ErrorBoundary/midnight-rollover, Phase 1B recovery infrastructure, GitHub history scrub (`bd0201a` -> `5c39ecf`), and live Chromium regression checks (**`28 / 29`** issues `FIXED AND VERIFIED`). Under the strict production-readiness gate, the release verdict today remains **`NOT READY`** until these remaining blockers are completed:
+1. **Exposed account credentials (`Phase 1B` execution):** Confirm ownership/delivery and rotate password for `85a6a864-5975-438a-8db6-3640b1e6882e` (and `3b69414e-e518-40bf-ad07-9ef6a7703122`).
+2. **Production secrets & TLS (`Phase 4`):** Configure fresh `JWT_SECRET`, `COOKIE_SECURE=true`, and HTTPS `CLIENT_ORIGIN` on the target host.
+3. **Docker / production runtime verification (`Phase 3`):** Execute `docker compose up --build` on a Docker host and verify health, auth cookies, CORS rejection, and DB persistence.
+4. **Manual accessibility spot-check (`Phase 5`):** Perform a quick NVDA/VoiceOver and physical mobile touch check.
