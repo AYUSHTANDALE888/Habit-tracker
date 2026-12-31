@@ -8,6 +8,6 @@ export const prisma =
         log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
     });
 
-if (process.env.NODE_ENV !== 'production') {
-    globalForPrisma.prisma = prisma;
-}
+// Persist the PrismaClient singleton on globalThis in both development and production
+// so warm serverless invocations never allocate duplicate client/pool instances.
+globalForPrisma.prisma = prisma;

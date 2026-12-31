@@ -1,8 +1,9 @@
 import path from 'path';
 import dotenv from 'dotenv';
 
-// Load server/.env reliably regardless of whether node starts from repo root or server/
+// Load server/.env reliably regardless of whether node starts from repo root, server/, or serverless wrapper
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+dotenv.config({ path: path.resolve(process.cwd(), 'server/.env') });
 dotenv.config();
 
 const DEV_JWT_FALLBACK = 'habitflow-dev-only-jwt-secret-change-in-production';
@@ -44,6 +45,18 @@ export function isCookieSecure(): boolean {
     return NODE_ENV === 'production';
 }
 
+function toHttpsOrigin(hostOrUrl: string | undefined): string | null {
+    const trimmed = hostOrUrl?.trim();
+    if (!trimmed) return null;
+    if (trimmed.includes('*')) {
+        throw new Error('Wildcard "*" is not permitted in Vercel origin configuration.');
+    }
+    if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
+        return trimmed.replace(/\/+$/, '');
+    }
+    return `https://${trimmed.replace(/\/+$/, '')}`;
+}
+
 export function getAllowedOrigins(): string[] {
     const devDefaults = IS_EXPLICIT_DEV
         ? ['http://localhost:5173', 'http://127.0.0.1:5173']
@@ -53,13 +66,69 @@ export function getAllowedOrigins(): string[] {
         .map((origin) => origin.trim())
         .filter(Boolean);
 
-    if (!configured || configured.length === 0) {
-        return devDefaults;
-    }
-
-    if (configured.some((origin) => origin.includes('*'))) {
+    if (configured?.some((origin) => origin.includes('*'))) {
         throw new Error('Wildcard "*" is not permitted in CLIENT_ORIGIN when credentials are enabled.');
     }
 
-    return Array.from(new Set([...devDefaults, ...configured]));
+    const vercelOrigins: string[] = [];
+    if (process.env.VERCEL === '1') {
+        const vercelEnv = process.env.VERCEL_ENV?.trim();
+        const includeDeploymentHosts =
+            vercelEnv === 'preview' || !configured || configured.length === 0;
+
+        if (includeDeploymentHosts) {
+            for (const candidate of [
+                process.env.VERCEL_URL,
+                process.env.VERCEL_BRANCH_URL,
+                process.env.VERCEL_PROJECT_PRODUCTION_URL,
+            ]) {
+                const origin = toHttpsOrigin(candidate);
+                if (origin) vercelOrigins.push(origin);
+            }
+        }
+    }
+
+    return Array.from(new Set([...devDefaults, ...(configured ?? []), ...vercelOrigins]));
+}
+
+export interface UpstashRedisConfig {
+    url: string;
+    token: string;
+}
+
+export function getUpstashRedisConfig(): UpstashRedisConfig | null {
+    const url = process.env.UPSTASH_REDIS_REST_URL?.trim() || '';
+    const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim() || '';
+
+    if (IS_EXPLICIT_DEV) {
+        if (!url && !token) {
+            return null;
+        }
+        if (!url || !token) {
+            throw new Error(
+                'Both UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN must be set together when configuring Redis in development.'
+            );
+        }
+    } else if (!url || !token) {
+        throw new Error(
+            'UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN are required outside explicit development mode.'
+        );
+    }
+
+    let parsed: URL;
+    try {
+        parsed = new URL(url);
+    } catch {
+        throw new Error('UPSTASH_REDIS_REST_URL must be a valid URL.');
+    }
+
+    const isLoopbackHttp =
+        parsed.protocol === 'http:' &&
+        (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost');
+
+    if (parsed.protocol !== 'https:' && !isLoopbackHttp) {
+        throw new Error('UPSTASH_REDIS_REST_URL must use https://.');
+    }
+
+    return { url, token };
 }

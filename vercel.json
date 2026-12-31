@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm install",
+  "buildCommand": "cd server && npx prisma generate && cd .. && npm run build --prefix client",
+  "outputDirectory": "client/dist",
+  "functions": {
+    "api/index.ts": {
+      "maxDuration": 15,
+      "includeFiles": "server/prisma/schema.prisma"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index.ts"
+    },
+    {
+      "source": "/health",
+      "destination": "/api/index.ts"
+    },
+    {
+      "source": "/((?!api(?:/|$)|health$|assets/|favicon\\.svg$|robots\\.txt$).*)",
+      "destination": "/index.html"
+    }
+  ]
+}
