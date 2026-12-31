@@ -6,6 +6,7 @@ import helmet from 'helmet';
 
 import { getAllowedOrigins, getJwtSecret } from './config/env';
 import { prisma } from './lib/prisma';
+import { RateLimitStoreError } from './lib/rateLimit';
 import authRoutes from './routes/auth';
 import habitRoutes from './routes/habits';
 import completionRoutes from './routes/completions';
@@ -70,6 +71,11 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
         (err as { type?: string }).type === 'entity.parse.failed'
     ) {
         res.status(400).json({ error: 'Malformed JSON request body' });
+        return;
+    }
+
+    if (err instanceof RateLimitStoreError) {
+        res.status(503).json({ error: 'Rate limiting service temporarily unavailable. Please try again.' });
         return;
     }
 

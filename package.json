@@ -1,6 +1,9 @@
 {
     "name": "habit-tracker-root",
     "private": true,
+    "engines": {
+        "node": "22.x"
+    },
     "scripts": {
         "dev": "concurrently \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
         "install:all": "npm install && npm install --prefix server && npm install --prefix client",

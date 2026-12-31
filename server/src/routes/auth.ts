@@ -1,5 +1,4 @@
 import express from 'express';
-import { rateLimit } from 'express-rate-limit';
 import {
     register,
     login,
@@ -10,39 +9,36 @@ import {
     changePassword,
     resetPassword,
 } from '../controllers/auth';
+import { createAuthRateLimiter } from '../lib/rateLimit';
 import { authenticateToken } from '../middleware/auth';
 
 const router = express.Router();
 
-const loginLimiter = rateLimit({
+const loginLimiter = createAuthRateLimiter({
+    prefix: 'rl:auth:login:',
     windowMs: 15 * 60 * 1000,
     max: 15,
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
     message: { error: 'Too many sign-in attempts. Please wait 15 minutes and try again.' },
 });
 
-const registerLimiter = rateLimit({
+const registerLimiter = createAuthRateLimiter({
+    prefix: 'rl:auth:register:',
     windowMs: 60 * 60 * 1000,
     max: 10,
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
     message: { error: 'Too many registration attempts. Please try again later.' },
 });
 
-const passwordChangeLimiter = rateLimit({
+const passwordChangeLimiter = createAuthRateLimiter({
+    prefix: 'rl:auth:password:',
     windowMs: 15 * 60 * 1000,
     max: 10,
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
     message: { error: 'Too many password update attempts. Please wait and try again.' },
 });
 
-const resetPasswordLimiter = rateLimit({
+const resetPasswordLimiter = createAuthRateLimiter({
+    prefix: 'rl:auth:reset-password:',
     windowMs: 15 * 60 * 1000,
     max: 10,
-    standardHeaders: 'draft-7',
-    legacyHeaders: false,
     message: { error: 'Too many password reset attempts. Please wait 15 minutes and try again.' },
 });
 
